@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIP와 PCP 한눈에 이해하기 — 비유 · 시뮬레이터 · 예측 퀴즈</title>
+<style>
+  :root{
+    --bg:#fbfaf7; --fg:#1f2328; --muted:#5b636e; --line:#dcd8d0; --card:#ffffff; --soft:#f3f1ec;
+    --accent:#2f5d8a; --warn:#a4462a; --ok:#2e7d4f;
+    --run:#8a93a0; --sS:#4f9a47; --sS0:#4f9a47; --sS1:#4c78a8; --sS2:#e0822a; --sS3:#9466b5;
+    --blk:#d64545; --push:#d9962a; --gold:#c99a06;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#16181b; --fg:#e7e6e3; --muted:#a3a9b1; --line:#353a40; --card:#1e2125; --soft:#262a30;
+      --accent:#8db8e3; --warn:#ef9a7c; --ok:#7fcf9c; --run:#7b8592; --gold:#f0c43c; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:16px/1.75 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+  main{max-width:980px;margin:0 auto;padding:44px 22px 100px}
+  h1{font-size:1.9rem;line-height:1.3;margin:0 0 .3em}
+  h2{font-size:1.38rem;margin:2.8em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+  h3{font-size:1.1rem;margin:1.9em 0 .5em}
+  p,li,td{word-break:keep-all}
+  .lead{font-size:1.04rem;color:var(--muted)}
+  a{color:var(--accent)}
+  code{font-family:"D2Coding",Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.86em}
+  .toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 22px;margin:1.4em 0}
+  .toc ol{margin:.3em 0;padding-left:1.2em}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin:1em 0}
+  .analogy,.rule{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:8px;padding:12px 18px;margin:1.2em 0}
+  .rule{border-left-color:var(--accent)}
+  .warnbox{border-left-color:var(--warn)}
+  .tag{display:inline-block;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--gold)}
+  .rule .tag{color:var(--accent)} .warnbox .tag{color:var(--warn)}
+  .obs{font-size:.93rem;background:var(--soft);border-radius:8px;padding:10px 14px;margin:.4em 0 1.6em}
+  .obs b:first-child{color:var(--accent)}
+  table{border-collapse:collapse;width:100%;font-size:.92rem;margin:.8em 0}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+  th{background:var(--soft)}
+  .map td:first-child{white-space:nowrap;font-weight:600}
+  .pill{display:inline-block;padding:0 8px;border-radius:99px;font-size:.8rem;border:1px solid var(--line);background:var(--soft);color:var(--muted)}
+  .road{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:1em 0}
+  @media (max-width:760px){.road{grid-template-columns:1fr}}
+  .road .card{margin:0}
+  .road h4{margin:0 0 4px}
+  .road ol{margin:0;padding-left:1.2em;font-size:.92rem}
+
+  /* 시뮬레이터 */
+  .sim{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:1.2em 0 .6em;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .sim-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  .sim-title{font-weight:700;font-size:1.03rem}
+  .sim-desc{color:var(--muted);font-size:.9rem;margin:2px 0 10px}
+  .sim-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:9px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:var(--soft);color:var(--fg);padding:6px 13px;font:inherit;font-size:.88rem;cursor:pointer}
+  .seg button+button{border-left:1px solid var(--line)}
+  .seg button.on{background:var(--accent);color:#fff;font-weight:600}
+  @media (prefers-color-scheme: dark){ .seg button.on{color:#10161d} }
+  .btn{border:1px solid var(--line);background:var(--soft);color:var(--fg);border-radius:8px;padding:5px 11px;font:inherit;font-size:.9rem;cursor:pointer;min-width:38px}
+  .btn:hover,.seg button:hover:not(.on),.qopt:hover:not(:disabled){filter:brightness(.95)}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .qtoggle{font-size:.88rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+  .tlabel{font-variant-numeric:tabular-nums;font-weight:600;min-width:92px}
+  input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+  select{font:inherit;font-size:.92rem;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--fg);max-width:100%}
+  .chartwrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+  .sim-ops{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 12px;margin:0 0 10px;font-size:.86rem}
+  .ops-head{font-weight:700;color:var(--muted);font-size:.82rem}
+  .ops-head span{font-weight:400}
+  .ops-row{margin:2px 0}
+  .ops-rel{display:inline-block;min-width:66px;color:var(--muted);font-size:.8rem}
+  .ops-row code{white-space:normal}
+  .preset{margin:0 0 8px}
+  .sim-rel{font-size:.86rem;color:var(--muted);margin:8px 0 0}
+  .sim-rel summary{cursor:pointer}
+  .sim-rel label{display:inline-flex;align-items:center;gap:4px;margin:6px 14px 0 0}
+  .sim-rel input{width:54px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+  .sim-rel code{display:inline-block;margin:3px 6px 0 0}
+  .panels{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;margin-top:12px}
+  @media (max-width:780px){.panels{grid-template-columns:1fr}}
+  .panel{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg);font-size:.87rem}
+  .panel h4{margin:0 0 4px;font-size:.84rem;color:var(--muted);font-weight:600}
+  .panel table{font-size:.84rem;margin:.2em 0 .5em}
+  .panel td,.panel th{padding:3px 7px}
+  .narr{margin:0;padding-left:1.1em}
+  .narr li{margin:.15em 0}
+  .narr .tick{list-style:none;margin-left:-1.1em;font-weight:700;color:var(--accent)}
+  .bad{color:var(--warn)}
+  .why{font-size:.78rem;color:var(--muted)}
+  .st{display:inline-block;font-size:.76rem;padding:0 6px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+  .st.run{background:var(--accent);color:#fff;border-color:transparent}
+  .st.blocked{background:var(--blk);color:#fff;border-color:transparent}
+  .st.push{background:var(--push);color:#1b1b1b;border-color:transparent}
+  @media (prefers-color-scheme: dark){ .st.run{color:#10161d} }
+  .cmp td.good{color:var(--ok);font-weight:700}
+  .cmp td.badc{color:var(--warn);font-weight:700}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.8rem;color:var(--muted);margin-top:8px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{display:inline-block;width:18px;height:12px;border-radius:2px;vertical-align:-1px}
+
+  /* 퀴즈 */
+  .qcard{border:2px solid var(--accent);border-radius:10px;padding:10px 14px;margin:10px 0;background:var(--card)}
+  .qcard.pre{border-style:dashed;border-color:var(--gold);margin:0 0 10px}
+  .qhead{font-size:.8rem;font-weight:700;color:var(--accent);letter-spacing:.03em}
+  .qcard.pre .qhead{color:var(--gold)}
+  .qq{font-weight:600;margin:4px 0 8px}
+  .qctx{margin:4px 0;padding-left:1.1em;font-size:.88rem;color:var(--muted)}
+  .qopts{display:flex;flex-wrap:wrap;gap:8px}
+  .qopt{border:1.5px solid var(--line);background:var(--soft);color:var(--fg);border-radius:8px;padding:6px 12px;font:inherit;font-size:.9rem;cursor:pointer}
+  .qopt.picked{border-color:var(--gold);background:var(--card);font-weight:600}
+  .qopt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card));font-weight:700}
+  .qopt.wrong{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,var(--card));text-decoration:line-through}
+  .qopt:disabled{cursor:default}
+  .qfb{margin-top:8px;font-weight:700}
+  .qfb.ok{color:var(--ok)} .qfb.no{color:var(--warn)}
+  .qexp{font-size:.9rem;margin:4px 0 8px}
+  .qnote{font-size:.82rem;color:var(--muted);margin:-4px 0 6px}
+  .qopts.col{flex-direction:column;align-items:stretch}
+  .qopts.col .qopt{text-align:left}
+  .tq-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
+  .tq-prog{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin-bottom:6px}
+  .tq-prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+  .calc input{width:70px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+  .calc td{font-size:.86rem}
+  .pass{color:var(--ok);font-weight:700}.fail{color:var(--warn);font-weight:700}
+  .math{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif;font-size:1.04rem;overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+
+<h1>PIP와 PCP 한눈에 이해하기</h1>
+<p class="lead">우선순위 상속 프로토콜(Priority Inheritance Protocol)과 우선순위 상한 프로토콜(Priority Ceiling Protocol)을 세 가지 방법으로 익힙니다.
+<b>사무실 비유</b>로 개념을 잡고, 규칙을 실제로 실행하는 <b>시뮬레이터</b>로 눈으로 확인하고, 중요한 순간마다 <b>다음 장면을 예측하는 퀴즈</b>로 스스로 점검합니다.
+정의는 원 논문(Sha·Rajkumar·Lehoczky, 1990)을 기준으로 했습니다.</p>
+
+<nav class="toc"><b>목차</b>
+<ol>
+  <li><a href="#stage">무대 설정 — 사무실 비유와 학습 지도</a></li>
+  <li><a href="#problem">문제: 우선순위 역전</a></li>
+  <li><a href="#pip">해법 1: PIP — 명찰 빌려주기</a></li>
+  <li><a href="#limits">PIP의 한계 — 교착과 연쇄 블로킹</a></li>
+  <li><a href="#pcp">해법 2: PCP — 금고 표지판 규칙</a></li>
+  <li><a href="#adv">심화 — 대가와 변형</a></li>
+  <li><a href="#compare">한눈에 비교 · 흔한 오해</a></li>
+  <li><a href="#sched">스케줄 가능성 계산기</a></li>
+  <li><a href="#theory-sec">논문 이론 퀴즈 (4지선다 26문항)</a></li>
+  <li><a href="#lab">자유 실험실 (전체 예제)</a></li>
+  <li><a href="#cover">논문 예제 대응표</a></li>
+  <li><a href="#refs">참고 자료</a></li>
+</ol></nav>
+
+<!-- ============================================================ -->
+<h2 id="stage">1. 무대 설정 — 사무실 비유와 학습 지도</h2>
+<p>실시간 시스템을 <b>작업대가 딱 하나뿐인 사무실</b>로 생각해 봅시다. 이 비유 하나로 끝까지 설명합니다.</p>
+<table class="map">
+<tr><th>실제 개념</th><th>사무실 비유</th><th>설명</th></tr>
+<tr><td>CPU (단일 프로세서)</td><td>작업대 한 대</td><td>한 번에 한 사람만 일할 수 있습니다.</td></tr>
+<tr><td>작업(job) J<sub>i</sub></td><td>직원</td><td>번호가 작을수록 직급이 높습니다(논문 관례).</td></tr>
+<tr><td>우선순위</td><td>직급</td><td>사장(H) &gt; 팀장(M) &gt; 인턴(L). 높은 직급이 오면 작업대를 즉시 넘겨받습니다(<b>선점</b>).</td></tr>
+<tr><td>세마포어 S · P(S) · V(S)</td><td>금고 열쇠 · 집기 · 반납</td><td>공유 데이터는 금고 안에 있고, 금고마다 열쇠는 하나뿐입니다.</td></tr>
+<tr><td>임계 구역</td><td>열쇠를 들고 하는 일</td><td>열쇠를 집은 순간부터 반납할 때까지입니다.</td></tr>
+<tr><td>블로킹</td><td>아랫사람 때문에 기다림</td><td>더 <b>낮은</b> 직급의 일이 끝나기를 기다리는 시간입니다. 윗사람을 기다리는 것은 당연하므로 블로킹으로 치지 않습니다.</td></tr>
+<tr><td>상속된 우선순위</td><td>빌린 명찰</td><td>아랫사람이 잠시 윗사람의 직급 명찰을 달고 일하는 것입니다.</td></tr>
+<tr><td>우선순위 상한</td><td>금고 표지판</td><td>금고마다 "이 금고를 쓰는 가장 높은 직급"을 적어 둔 표지판입니다.</td></tr>
+</table>
+
+<h3>학습 지도 — 12개 예제</h3>
+<div class="road">
+  <div class="card"><h4>🌱 기초</h4><ol>
+    <li><a href="#s-preempt">선점의 기본</a></li>
+    <li><a href="#s-bounded">제한된 블로킹</a></li>
+    <li><a href="#s-transitive">추이적 상속</a></li>
+    <li><a href="#s-deadlock">교착</a></li></ol></div>
+  <div class="card"><h4>📄 논문 예제</h4><ol>
+    <li><a href="#s-ex1">예제 1 무제한 역전</a></li>
+    <li><a href="#s-ex2">예제 2 교착 회피</a></li>
+    <li><a href="#s-ex3">예제 3 연쇄 블로킹</a></li>
+    <li><a href="#s-ex4">예제 4 상한 블로킹</a></li>
+    <li><a href="#s-ada">Ada 논문 5작업 예제</a></li></ol></div>
+  <div class="card"><h4>🔭 심화</h4><ol>
+    <li><a href="#s-worst">PIP의 최악: min(n, m)</a></li>
+    <li><a href="#s-tradeoff">PCP의 대가</a></li>
+    <li><a href="#s-icpp">원조 PCP vs ICPP</a></li></ol></div>
+</div>
+
+<div class="card" style="font-size:.92rem">
+<b>시뮬레이터 사용법</b>
+<ul style="margin:.3em 0">
+  <li>가로축은 시간(1칸 = 1단위), 세로축은 직원입니다. 위쪽 버튼으로 <b>프로토콜을 바꾸면</b> 같은 상황이 어떻게 달라지는지 바로 볼 수 있습니다.</li>
+  <li><b>🧩 예측 퀴즈</b>를 켜 두면 열쇠 요청·명찰 변화·작업대 교대 같은 중요한 순간마다 멈춥니다. 결과를 먼저 예측한 뒤에 장면이 공개됩니다.
+    시작 전에는 "🔮 최고 직급이 언제 끝날지" 예측하고, 끝까지 재생하면 맞았는지 확인합니다.</li>
+  <li>"도착 시각 바꿔 보기"로 시나리오를 직접 바꿀 수 있습니다. 모든 결과는 미리 그린 그림이 아니라 프로토콜 규칙을 실제로 실행해 계산한 것입니다.</li>
+</ul>
+<div class="legend legend-slot"></div>
+</div>
+
+<h3 id="s-preempt">기초 ① 선점 연습</h3>
+<p>먼저 퀴즈에 익숙해지도록 열쇠 없이 선점만 있는 상황입니다.</p>
+<div data-sim="preempt"></div>
+
+<!-- ============================================================ -->
+<h2 id="problem">2. 문제: 우선순위 역전</h2>
+<div class="analogy"><span class="tag">비유</span><br>
+인턴이 금고 열쇠를 들고 일하던 중 사장이 들어와 작업대를 넘겨받습니다. 잠시 후 사장도 같은 금고가 필요해졌는데 열쇠는 인턴에게 있습니다.
+여기까지는 괜찮습니다. 인턴이 금고 일만 마치면 열쇠가 돌아오니까요(<b>제한된</b> 기다림).<br>
+문제는 그다음입니다. 사장이 기다리는 동안 금고와 아무 상관없는 팀장이 들어옵니다. 팀장은 인턴보다 직급이 높으니 작업대를 차지하고 자기 일을 끝까지 합니다.
+인턴은 일을 못 하니 열쇠를 못 돌려주고, 사장은 <b>팀장 일이 다 끝날 때까지</b> 기다립니다. 결국 사장이 팀장 때문에 밀린 셈입니다. 이것이 <b>무제한 우선순위 역전</b>입니다.
+</div>
+<p>핵심은 <b>높은 직급이 낮은 직급을 기다리는 것 자체는 공유 자원이 있는 한 피할 수 없다</b>는 점입니다. 목표는 그 기다림을 <b>짧고, 미리 계산할 수 있게</b> 만드는 것입니다.
+1997년 화성 탐사선 Mars Pathfinder가 반복 재부팅된 원인이 바로 이 현상이었고, 뮤텍스의 우선순위 상속 옵션을 켜서 해결했습니다.</p>
+
+<h3 id="s-bounded">기초 ② 피할 수 없는 기다림 — 제한된 블로킹</h3>
+<div data-sim="bounded"></div>
+<p class="obs"><b>관찰:</b> 두 사람뿐이면 세 프로토콜 결과가 모두 같습니다. J1은 t=2~3 동안 J2의 남은 금고 일만큼만 기다립니다. 끼어들 제3자가 없으니 기다림이 늘어나지 않습니다.</p>
+
+<h3 id="s-ex1">논문 예제 1 — 무제한 우선순위 역전</h3>
+<div data-sim="ex1" data-proto="none"></div>
+<p class="obs"><b>관찰:</b> "프로토콜 없음"에서 J1(사장)은 t=3부터 t=10까지 8칸 동안 막혀 있고, 그동안 J2(팀장)가 작업대를 씁니다. PIP로 바꾸면 t=3에 J3(인턴)가 사장 명찰(H)을 달고 금고 일을 먼저 끝냅니다.
+그래서 J1이 t=8에 끝납니다(14 → 8). 대신 J2 칸에 <b>PT</b>(push-through 블로킹)가 생깁니다. 열쇠와 무관한 팀장이 잠시 손해를 보는 것이 이 해법의 대가입니다.</p>
+
+<!-- ============================================================ -->
+<h2 id="pip">3. 해법 1: PIP — 명찰 빌려주기</h2>
+<div class="analogy"><span class="tag">비유</span><br>
+사장이 인턴의 열쇠 때문에 막히는 순간, 인턴에게 <b>사장 명찰을 임시로 달아 줍니다</b>. 이제 팀장은 "사장"을 밀어낼 수 없으니 인턴이 금고 일을 마저 끝냅니다.
+인턴은 열쇠를 반납하는 즉시 명찰도 반납하고 원래 인턴으로 돌아가며, 사장이 열쇠를 받아 일을 이어 갑니다.
+</div>
+<div class="rule"><span class="tag">규칙 (원 논문 기준)</span>
+<ol style="margin:.3em 0">
+  <li>열쇠가 비어 있으면 누구든 집을 수 있고, 다른 사람이 들고 있으면 기다립니다.</li>
+  <li>낮은 작업 J<sub>L</sub>이 높은 작업들을 막고 있으면, J<sub>L</sub>은 <b>자기가 막고 있는 작업들 중 가장 높은 우선순위</b>로 실행됩니다(상속).
+    임계 구역을 빠져나오면 그 구역에 들어갈 때의 우선순위로 돌아갑니다.</li>
+  <li>상속은 <b>추이적</b>입니다. J3가 J2를 막고 J2가 J1을 막으면, J3는 J1의 우선순위까지 받습니다.</li>
+</ol></div>
+<table>
+<tr><th style="width:24%">PIP의 블로킹</th><th>비유</th><th>왜 필요한가</th></tr>
+<tr><td><b>직접 블로킹</b></td><td>사장이 원하는 열쇠를 인턴이 들고 있어 기다림</td><td>금고 데이터의 일관성을 지키기 위한 기본 대가</td></tr>
+<tr><td><b>Push-through 블로킹</b></td><td>열쇠와 무관한 팀장이, 사장 명찰을 단 인턴에게 밀려 기다림</td><td>사장이 팀장에게 간접적으로 밀리는 것을 막기 위한 대가</td></tr>
+</table>
+<p>PIP에서 한 작업이 받는 블로킹 상한은 <b>min(n, m)개의 임계 구역</b>입니다(n = 나를 막을 수 있는 낮은 작업 수, m = 나를 막을 수 있는 세마포어 수).
+낮은 작업 하나는 나를 최대 한 번, 세마포어 하나도 최대 한 번만 막을 수 있기 때문입니다.
+PIP는 <b>누가 어떤 자원을 쓰는지 미리 몰라도</b> 동작해서, 일반 RTOS 뮤텍스 옵션으로 널리 쓰입니다(POSIX <code>PTHREAD_PRIO_INHERIT</code>).</p>
+
+<h3 id="s-transitive">기초 ③ 추이적 상속 — 명찰이 두 단계로 전달됨</h3>
+<div data-sim="transitive" data-proto="pip"></div>
+<p class="obs"><b>관찰:</b> PIP에서 t=3에 J2가 S1 때문에 J3에게 막히면 J3는 M 명찰을 답니다. t=5에 J1이 S2 때문에 J2에게 막히면, J2와 J3 <b>둘 다</b> H 명찰을 받습니다.
+J3가 일을 끝내야 J2가, J2가 끝내야 J1이 진행할 수 있기 때문입니다. PCP로 바꾸면 t=2에 J2가 S2를 아예 못 잡습니다(J3가 든 S1의 상한 M이 J2의 직급과 같음).
+그래서 J1은 한 번도 막히지 않고 t=7에 끝납니다(PIP는 t=9).</p>
+
+<!-- ============================================================ -->
+<h2 id="limits">4. PIP의 한계 — 교착과 연쇄 블로킹</h2>
+<h3 id="s-deadlock">기초 ④ 교착 — 반대 순서로 두 열쇠 잡기</h3>
+<div class="analogy"><span class="tag">비유</span><br>
+인턴은 S2 열쇠를 먼저 집고 나중에 S1이 필요합니다. 사장은 반대로 S1을 먼저 집고 나중에 S2가 필요합니다.
+인턴이 S2를 든 상태에서 사장이 들어와 S1을 집으면, 사장은 S2를, 인턴은 S1을 서로 기다립니다. <b>명찰을 빌려줘도 소용없습니다.</b>
+</div>
+<div data-sim="deadlock" data-proto="pip"></div>
+<p class="obs"><b>관찰:</b> PIP에서는 t=5에 교착이 생겨 멈춥니다. PCP로 바꾸면 t=3에 J1이 S1을 요청하는 순간 <b>S1이 비어 있는데도</b> 거절됩니다(상한 블로킹).
+그사이 인턴이 S1·S2를 모두 쓰고 반납하므로 교착이 생기지 않습니다.</p>
+
+<h3 id="s-ex3">논문 예제 3 — 연쇄 블로킹</h3>
+<div class="analogy"><span class="tag">비유</span><br>
+사장은 S1 일을 하고 나서 S2 일을 해야 합니다. 그런데 S1은 인턴이, S2는 팀장이 들고 있습니다.
+사장은 인턴이 S1을 돌려주기를 한 번, 팀장이 S2를 돌려주기를 또 한 번, <b>두 번 줄을 섭니다</b>.
+</div>
+<div data-sim="ex3" data-proto="pip"></div>
+<p class="obs"><b>관찰:</b> PIP에서 J1은 t=4~5(J3 때문)와 t=8(J2 때문), <b>두 번</b> 막히고 t=11에 끝납니다.
+PCP에서는 t=2에 J2가 S2를 잡으려다 상한 블로킹되어 열쇠를 아예 못 잡습니다. 그래서 J1은 J3 때문에 <b>한 번</b>(t=4)만 기다리고 t=9에 끝납니다.</p>
+
+<h3 id="s-worst">심화 ⑤ PIP의 최악 — min(n, m)번 블로킹</h3>
+<div data-sim="worst" data-proto="pip"></div>
+<p class="obs"><b>관찰:</b> 낮은 작업 3개가 열쇠 3개를 하나씩 들고 있습니다. PIP에서 J1은 t=5~6, t=8~9, t=11로 <b>세 번</b> 막히고 t=14에 끝납니다(min(3, 3) = 3).
+PCP에서는 J3와 J2가 처음부터 상한 블로킹되어 열쇠를 동시에 여러 개 쥐는 상황이 생기지 않습니다. 그래서 J1은 <b>한 번</b>(t=5~6)만 막히고 t=11에 끝납니다.</p>
+
+<!-- ============================================================ -->
+<h2 id="pcp">5. 해법 2: PCP — 금고 표지판 규칙</h2>
+<div class="analogy"><span class="tag">비유</span><br>
+금고마다 <b>표지판</b>을 붙여 "이 금고를 쓰는 사람 중 가장 높은 직급"을 적어 둡니다(<b>우선순위 상한</b>).
+새 규칙은 이렇습니다. <b>"남이 들고 있는 열쇠들의 표지판 중 가장 높은 것보다 내 직급이 확실히 높을 때만 새 열쇠를 집을 수 있다."</b><br>
+남이 든 열쇠의 표지판이 내 직급 이상이라면, 그 사람과 나(또는 나보다 높은 누군가)는 언젠가 같은 금고를 놓고 부딪힐 수 있습니다.
+그러니 열쇠가 비어 보여도 <b>아예 손대지 말고</b> 그 사람 일이 끝나기를 기다리라는 뜻입니다. 기다리는 동안 그 사람에게 내 명찰을 빌려줍니다(PIP와 같음).
+</div>
+<div class="rule"><span class="tag">규칙 (원 논문 기준)</span>
+<ol style="margin:.3em 0">
+  <li><b>상한</b> ceil(S) = 세마포어 S를 잠글 수 있는 작업들 중 가장 높은 우선순위 (미리 계산).</li>
+  <li>작업 J가 세마포어를 잠그려 할 때, S* = <b>J가 아닌 다른 작업들이</b> 현재 잠근 세마포어 중 상한이 가장 높은 것이라 합니다.
+    <b>J의 우선순위 &gt; ceil(S*)</b>일 때만(같으면 안 됨) 잠글 수 있고, 아니면 J는 블로킹되며 S*를 든 작업이 J를 막는 것으로 봅니다.</li>
+  <li>J를 막고 있는 작업은 J의 우선순위를 상속합니다(PIP와 동일, 추이적).</li>
+</ol></div>
+<p>원하는 열쇠가 <b>비어 있는데도</b> 거절당하는 세 번째 블로킹을 <b>상한 블로킹</b>이라고 합니다. 이 "미리 양보" 덕분에 PCP는 다음을 보장합니다.</p>
+<ul>
+  <li><b>최대 한 번:</b> 한 작업은 낮은 작업들의 임계 구역 <b>하나</b>의 시간까지만 블로킹됩니다.</li>
+  <li><b>교착 없음:</b> 각 작업이 혼자서 스스로 교착하지만 않으면, 중첩 잠금 순서를 아무렇게나 짜도 교착이 생기지 않습니다.</li>
+  <li><b>추이적 블로킹 없음:</b> "A가 B를 막고, B가 C를 막는" 사슬이 생기지 않습니다.</li>
+</ul>
+
+<h3 id="s-ex2">논문 예제 2 — PCP의 교착 회피</h3>
+<p>J0 &gt; J1 &gt; J2. J0는 S0만, J1은 S1 안에서 S2를, J2는 S2 안에서 S1을 씁니다. 상한은 ceil(S0) = P0, ceil(S1) = ceil(S2) = P1입니다.</p>
+<div data-sim="ex2" data-proto="pcp"></div>
+<p class="obs"><b>관찰:</b> PCP에서 t=2에 J1은 S1을 요청하지만, J2가 든 S2의 상한(P1)이 J1의 직급과 같아서 거절됩니다. 임계 구역 <b>밖에서</b> 막히므로 교착의 씨앗이 생기지 않습니다.
+t=4에 도착한 J0는 S0를 바로 집습니다. J0의 직급 P0가 잠긴 열쇠들의 상한(P1)보다 높기 때문입니다. 이후 J0가 S0를 든 동안 J1을 막는 S*가 S0로 바뀌는 것도 상태 패널에서 확인해 보세요.
+PIP로 바꾸면 t=7에 교착이 생깁니다.</p>
+
+<h3 id="s-ex4">논문 예제 4 — 상한 블로킹을 눈으로 보기</h3>
+<p>J0(사장) &gt; J1(팀장) &gt; J2(인턴). J0는 S0와 S1을 차례로, J1은 S2를, J2는 S2 안에서 S1을 씁니다. 상한은 ceil(S0) = ceil(S1) = P0, ceil(S2) = P1입니다.</p>
+<div data-sim="ex4" data-proto="pcp"></div>
+<p class="obs"><b>관찰:</b> PCP에서 t=5에 J0가 S0를 원하지만, J2가 든 S1의 표지판(P0)이 J0의 직급보다 높지 않아 거절됩니다. S0는 아무도 안 쓰는데도요.
+J2가 P0 명찰을 달고 S1 일을 끝내면(t=6), J0는 S0와 S1을 연달아 막힘없이 씁니다.
+t=3에 J2가 S2를 든 채 S1을 집을 수 있었던 이유도 확인해 보세요. <b>자기가 든 열쇠의 상한은 자기를 막지 않습니다.</b></p>
+
+<div class="rule warnbox"><span class="tag">상한 ≠ 최대 실행 우선순위</span><br>
+상한은 "그 금고를 직접·간접적으로 쓰는 사람의 최고 직급"일 뿐입니다. 금고를 들고 일하던 작업이 더 높은 작업을 막게 되면 상한보다 높은 명찰을 받을 수도 있습니다.</div>
+
+<h3 id="s-ada">Ada 논문 예제 — 작업 5개 + 서버 2개 (Goodenough · Sha, 1988)</h3>
+<div class="analogy"><span class="tag">비유 · 서버 태스크 = 금고 관리인</span><br>
+Ada 논문은 세마포어 대신 <b>서버 태스크</b>를 씁니다. 서버는 금고 하나를 맡은 관리인이고, 클라이언트가 엔트리를 호출하면 관리인이 그 사람 대신 금고 일을 해 줍니다.
+관리인은 한 번에 한 사람의 일만 하므로 "금고 열쇠 하나"와 같습니다. 그래서 서버 S1·S2를 열쇠 S1·S2로, 엔트리 호출(랑데부)을 열쇠를 들고 하는 일로 바꿔 시뮬레이션합니다.
+관리인이 누군가를 대신해 일하는 동안에는 그 사람의 직급으로 일합니다.
+</div>
+<div class="card" style="font-size:.9rem">
+<b>대응 관계</b> (논문 Fig. 1의 아이디어 요약)
+<ul style="margin:.3em 0">
+  <li>세마포어 S → 서버 태스크 하나. 서버 본문은 <code>loop select accept E1 … or accept E2 … end select; end loop;</code> 형태입니다.</li>
+  <li>임계 구역 P(S) … V(S) → 엔트리 호출 <code>Server.E1;</code> (호출이 끝나는 것이 V(S)에 해당)</li>
+  <li>서버 안에서 다른 서버를 부르는 중첩 호출 → 중첩 임계 구역. 이 예제에서는 작업 2의 S2 호출 안에서 S2가 S1을 부릅니다.</li>
+  <li>서버의 상한 = 그 서버를 직접 또는 간접적으로 부르는 클라이언트의 최고 우선순위. S1은 작업 1·2·4가 부르므로 4, S2는 작업 2·5가 부르므로 5입니다.</li>
+</ul>
+<span style="color:var(--muted)">단순화한 점: 논문 그림에서 서버가 랑데부 밖에서 실행하는 짧은 코드(검은 부분)는 시간을 쓰지 않는 것으로 처리했습니다. 각 작업의 완료 시각과 블로킹이 일어나는 순서는 논문 Fig. 2·3과 같습니다.</span>
+</div>
+<div data-sim="ada" data-proto="pcp"></div>
+<p class="obs"><b>관찰 (논문 시각 기준):</b> PCP(Fig. 2)에서는 t4에 작업 2가 S2를 부르려다 <b>상한 블로킹</b>됩니다. S2는 비어 있지만, 작업 1을 서비스 중인 S1의 상한 4가 작업 2보다 높기 때문입니다.
+그 덕에 t9에 작업 5의 S2 호출이 바로 수락되고, 작업 5는 t11에 끝납니다. t7의 작업 4는 S1이 작업 1의 일을 하는 중이라 <b>직접 블로킹</b>되고, S1이 4로 올라가면서 작업 2·3은 <b>push-through 블로킹</b>됩니다.
+PIP(Fig. 3)로 바꾸면 t4에 작업 2의 호출이 수락됩니다. 그 결과 t10에는 작업 5가 S2를, S2가 다시 S1을 기다리는 <b>연쇄 블로킹</b>이 생기고 작업 5는 t16에야 끝납니다.
+t12에 S1이 작업 4보다 먼저 S2의 호출을 받는 것도 보세요. 호출은 도착 순서가 아니라 <b>우선순위 순서</b>로 처리됩니다.</p>
+<table>
+<tr><th>작업 (논문 시각)</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th></tr>
+<tr><td>PCP 완료 시각 (Fig. 2)</td><td>t11</td><td>t14</td><td>t15</td><td>t20</td><td>t21</td></tr>
+<tr><td>PIP 완료 시각 (Fig. 3)</td><td>t16</td><td>t18</td><td>t19</td><td>t20</td><td>t21</td></tr>
+<tr><td>PCP 최악 블로킹 B<sub>i</sub> (논문 부록)</td><td>4</td><td>4</td><td>4</td><td>4</td><td>0</td></tr>
+</table>
+<p style="font-size:.9rem;color:var(--muted)">최악 블로킹: S1·S2의 엔트리 호출 최대 길이는 둘 다 4입니다. 작업 2·3·4는 상한이 자기 이상인 서버를 더 낮은 작업이 부를 수 있어서 4입니다. 작업 3은 엔트리 호출을 전혀 하지 않는데도 4입니다. 작업 5는 S2(상한 5)를 작업 2가 4단위 동안 부를 수 있어서 4입니다. 작업 1은 더 낮은 작업이 없으므로 0입니다.</p>
+
+<!-- ============================================================ -->
+<h2 id="adv">6. 심화 — 대가와 변형</h2>
+<h3 id="s-tradeoff">심화 ⑥ PCP의 대가 — 무관해 보이는 대기</h3>
+<div data-sim="tradeoff" data-proto="pcp"></div>
+<p class="obs"><b>관찰:</b> 팀장은 S2만 쓰고, S2는 팀장만 씁니다. 그런데 PCP에서는 인턴이 S1(상한 H)을 들고 있으면 팀장이 t=1~3 동안 S2를 못 잡아 t=7에 끝납니다(PIP는 t=4).
+PCP는 "나중에 올지도 모르는 사장"을 위해 지금 조금 손해를 보는 <b>비관적</b> 규칙입니다. 평균은 약간 나빠질 수 있지만 <b>최악의 경우</b>를 확실히 줄여 줍니다. 실시간 시스템이 중요하게 보는 것이 바로 이 최악의 경우입니다.</p>
+
+<h3 id="s-icpp">심화 ⑦ 원조 PCP vs ICPP</h3>
+<div class="analogy"><span class="tag">비유</span><br>
+ICPP(즉시 상한 프로토콜)에서는 열쇠를 집는 <b>순간 바로</b> 그 금고 표지판의 직급 명찰을 답니다. 누가 막히기를 기다렸다가 빌려주는 것이 아니라 미리 달고 시작합니다.
+</div>
+<div data-sim="icpp" data-proto="icpp"></div>
+<p class="obs"><b>관찰:</b> ICPP에서는 J2가 S2를 집자마자 P1 명찰을 답니다. 그래서 t=2에 도착한 J1(P1)은 J2를 밀어내지 못하고 <b>시작 전부터</b> 기다립니다.
+J0는 일을 시작한 뒤로 한 번도 막히지 않고 t=8에 끝납니다(원조 PCP는 t=9). ICPP는 POSIX <code>PTHREAD_PRIO_PROTECT</code>, Ada <code>Ceiling_Locking</code>, OSEK/AUTOSAR에서 쓰입니다.
+원조 PCP와 블로킹 상한·교착 방지 성질은 같지만, <b>동작 방식은 다릅니다.</b></p>
+
+<!-- ============================================================ -->
+<h2 id="compare">7. 한눈에 비교 · 흔한 오해</h2>
+<table>
+<tr><th></th><th>프로토콜 없음</th><th>PIP</th><th>PCP (원조)</th><th>ICPP</th></tr>
+<tr><td>최악 블로킹</td><td>무제한</td><td>min(n, m)개 임계 구역</td><td>임계 구역 1개</td><td>임계 구역 1개 (시작 전에만)</td></tr>
+<tr><td>교착 방지</td><td>✗</td><td>✗</td><td>✓</td><td>✓</td></tr>
+<tr><td>연쇄 블로킹 방지</td><td>✗</td><td>✗</td><td>✓</td><td>✓</td></tr>
+<tr><td>사전 정보 필요</td><td>없음</td><td>없음</td><td>작업별 사용 자원</td><td>작업별 사용 자원</td></tr>
+<tr><td>블로킹 종류</td><td>직접</td><td>직접, push-through</td><td>직접, push-through, 상한</td><td>시작 지연</td></tr>
+</table>
+<h3>자료를 볼 때 흔한 오해</h3>
+<ul>
+  <li><b>"PIP도 교착을 막는다" → 틀림.</b> PIP는 블로킹 시간에만 상한을 줍니다(기초 ④에서 확인).</li>
+  <li><b>"PCP는 잠긴 모든 세마포어의 상한과 비교한다" → 부정확.</b> <b>다른 작업이</b> 잠근 것만 비교합니다(논문 예제 4의 t=3).</li>
+  <li><b>"우선순위가 상한 이상이면 잠글 수 있다" → 틀림.</b> 상한보다 <b>엄격히 높아야</b> 하고, 같으면 블로킹됩니다(기초 ④의 t=3).</li>
+  <li><b>"PCP = 잠그는 순간 상한으로 올리는 것" → 그건 ICPP.</b> 원조 PCP는 누군가를 실제로 막을 때만 상속합니다(심화 ⑦).</li>
+  <li><b>"블로킹 = 높은 작업을 기다리는 것" → 틀림.</b> 블로킹은 <b>낮은</b> 작업 때문에 기다리는 것이고, 높은 작업에 밀리는 것은 선점입니다.</li>
+  <li><b>"자원을 안 쓰는 작업은 블로킹되지 않는다" → 틀림.</b> push-through 블로킹 때문에 자원을 안 쓰는 작업도 블로킹될 수 있습니다(예제 1의 J2).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="sched">8. 스케줄 가능성 계산기</h2>
+<p>블로킹을 다루는 진짜 이유는 <b>미리 계산할 수 있게</b> 하는 데 있습니다. PCP에서 작업 τ<sub>i</sub>의 최악 블로킹 시간 B<sub>i</sub>는 다음과 같습니다.
+"τ<sub>i</sub>보다 낮은 작업이, 상한이 τ<sub>i</sub>의 우선순위 이상인 세마포어로 실행하는 가장 긴 임계 구역 하나." 이 값을 실행 시간에 더해 검사합니다.</p>
+<div class="card">
+<div class="math">정리 16:  C<sub>1</sub>/T<sub>1</sub> + … + C<sub>i</sub>/T<sub>i</sub> + B<sub>i</sub>/T<sub>i</sub> ≤ i(2<sup>1/i</sup> − 1)   (모든 i)</div>
+<div class="math" style="margin-top:6px">정리 18:  어떤 시점 p = l·T<sub>k</sub> ≤ T<sub>i</sub> 에서  Σ<sub>j&lt;i</sub> C<sub>j</sub>⌈p/T<sub>j</sub>⌉ + C<sub>i</sub> + B<sub>i</sub> ≤ p</div>
+</div>
+<p>아래 버튼으로 논문 V절의 두 예제(3개 태스크 예제, 조화 주기 예제)를 불러올 수 있습니다. 기본값은 3개 태스크 예제입니다. 정리 16은 통과하지 못하지만 정리 18로는 세 작업 모두 통과합니다. 주기가 짧은 순서(= 우선순위 높은 순서)로 값을 바꿔 보세요.</p>
+<div class="card calc" id="calc"></div>
+
+<!-- ============================================================ -->
+<h2 id="theory-sec">9. 논문 이론 퀴즈 — 정리·보조정리 4지선다</h2>
+<p>원 논문의 정의, 보조정리, 정리, 따름정리와 Ada 버전 논문의 핵심 성질을 4지선다로 정리했습니다. 보기를 고르면 바로 정답과 해설, 근거가 된 정리 번호가 나옵니다.
+"보기 순서 섞기"로 위치를 외우지 않고 다시 풀어 볼 수 있습니다.</p>
+<div id="theory"></div>
+
+<h2 id="lab">10. 자유 실험실 (전체 예제)</h2>
+<p>12개 예제를 모두 골라 볼 수 있습니다. 퀴즈를 켜고 각 예제를 다른 프로토콜로도 풀어 보세요.</p>
+<div data-sim="ex4" data-select="1"></div>
+
+<h2 id="cover">11. 논문 예제 대응표</h2>
+<p>두 논문에 나오는 예제가 이 페이지의 어디에 있는지 정리했습니다.</p>
+<table>
+<tr><th>논문</th><th>예제</th><th>이 페이지에서</th></tr>
+<tr><td rowspan="8">Sha · Rajkumar · Lehoczky (1990)</td><td>2절 예제 1 — 무제한 우선순위 역전</td><td><a href="#s-ex1">논문 예제 1 시뮬레이터</a></td></tr>
+<tr><td>3절 A — PIP를 예제 1에 적용</td><td><a href="#s-ex1">논문 예제 1</a>을 PIP로 전환</td></tr>
+<tr><td>3절 B — PIP의 교착 예</td><td><a href="#s-deadlock">기초 ④ 교착</a> (PIP)</td></tr>
+<tr><td>3절 B — PIP의 연쇄 블로킹 예</td><td><a href="#s-ex3">논문 예제 3</a> (PIP)</td></tr>
+<tr><td>4절 예제 2 (Fig. 1) — 교착 회피</td><td><a href="#s-ex2">논문 예제 2 시뮬레이터</a></td></tr>
+<tr><td>4절 예제 3 — 연쇄 블로킹 회피</td><td><a href="#s-ex3">논문 예제 3</a> (PCP)</td></tr>
+<tr><td>4절 예제 4 (Fig. 2) — 상한 블로킹</td><td><a href="#s-ex4">논문 예제 4 시뮬레이터</a></td></tr>
+<tr><td>5절 — 조화 주기 예제, 3개 태스크 스케줄 가능성 예제</td><td><a href="#sched">스케줄 가능성 계산기</a> 프리셋 · 이론 퀴즈</td></tr>
+<tr><td rowspan="4">Goodenough · Sha (1988, Ada)</td><td>1절 — J<sub>1</sub>, J<sub>2</sub>의 세마포어를 서버 태스크로 바꾸기 (Fig. 1)</td><td><a href="#s-ada">Ada 예제의 대응 관계 상자</a></td></tr>
+<tr><td>2절 — 상한 정의 예 (T<sub>1</sub>→서버1, T<sub>2</sub>→서버2→서버1)</td><td><a href="#s-ada">Ada 예제</a>의 S1 상한 (작업 2가 S2를 거쳐 간접 호출)</td></tr>
+<tr><td>각주 9 — 비어 있는 서버로의 호출이 막히는 예</td><td><a href="#s-ada">Ada 예제</a>의 t4 상한 블로킹</td></tr>
+<tr><td>부록 Fig. 2 · Fig. 3 — 작업 5개 + 서버 2개, PCP vs 기본 상속</td><td><a href="#s-ada">Ada 논문 예제 시뮬레이터</a> + 최악 블로킹 표</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="refs">12. 참고 자료</h2>
+<ul>
+  <li>L. Sha, R. Rajkumar, J. P. Lehoczky, "Priority Inheritance Protocols: An Approach to Real-Time Synchronization," <i>IEEE Trans. Computers</i>, 39(9), 1990 — 정의·정리·예제 1~4의 기준</li>
+  <li>J. B. Goodenough, L. Sha, "The Priority Ceiling Protocol: A Method for Minimizing the Blocking of High Priority Ada Tasks," <i>Ada Letters</i>, 1988.</li>
+  <li><a href="https://frescor.org/priority-inversion-and-priority-ceiling/">FRESCOR — Priority Inversion, Priority Inheritance and the Priority Ceiling Protocol</a> (입문 · ICPP/SRP · 응답 시간 분석)</li>
+  <li><a href="https://fileadmin.cs.lth.se/cs/Education/EDA040/lecture/RTP-F6b.pdf">Lund University EDA040 — The Priority Ceiling Protocol</a> (PCP 단계별 예제)</li>
+  <li><a href="https://www.csperkins.org/teaching/2014-2015/adv-os/lecture06.pdf">University of Glasgow, C. Perkins — Resource Management (Lecture 6)</a> (PIP · PCP · Stack-based PCP 비교)</li>
+</ul>
+<p class="lead" style="font-size:.86rem">시뮬레이터 가정: 단일 프로세서, 고정 우선순위 선점 스케줄링, 이진 세마포어. 잠금·해제는 시간을 쓰지 않으며 실행 1단위 = 1칸입니다.
+블로킹은 작업이 가장 높은 실행 우선순위로 선택되어 실제로 잠금을 시도했을 때 판정합니다. 예제의 실행 시간은 개념을 보여 주기 위해 단순화했습니다.</p>
+
+</main>
+<script>
+/* ===== 시뮬레이션 엔진: 단일 프로세서, 고정 우선순위 선점 스케줄링 + 이진 세마포어 =====
+   proto: 'none' | 'pip' | 'pcp' | 'icpp'
+   작업 ops: ['run', n] | ['lock', S] | ['unlock', S]
+   우선순위 숫자가 클수록 높음. 잠금/해제는 시간을 쓰지 않음(틱 시작 시점에 처리).
+   블로킹은 작업이 실제로 잠금을 '시도'한 뒤에만 판정함(가장 높은 실행 우선순위로 선택되었을 때). */
+function simulate(scn, proto, relOverride) {
+  const tasks = scn.tasks.map(t => ({ ...t, rel: relOverride && relOverride[t.id] != null ? +relOverride[t.id] : t.rel }));
+  const ids = tasks.map(t => t.id);
+  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
+  const base = Object.fromEntries(tasks.map(t => [t.id, t.prio]));
+  const ceil = {};
+  for (const s of scn.sems) {
+    const users = tasks.filter(t => t.ops.some(o => o[0] === 'lock' && o[1] === s)).map(t => t.prio);
+    ceil[s] = users.length ? Math.max(...users) : 0;
+  }
+  const pc = {}, rem = {}, held = {}, state = {}, tried = {};
+  for (const a of ids) { pc[a] = 0; rem[a] = null; held[a] = []; state[a] = 'wait'; tried[a] = false; }
+  const holder = Object.fromEntries(scn.sems.map(s => [s, null]));
+  const finish = {}, frames = [];
+  let deadlock = null, prevEff = { ...base }, prevBlk = {}, prevRan = null;
+  const active = () => ids.filter(a => state[a] === 'active');
+  const cur = a => byId[a].ops[pc[a]];
+
+  function starOf(a) {
+    let star = null;
+    for (const s of scn.sems) if (holder[s] && holder[s] !== a && (star === null || ceil[s] > ceil[star])) star = s;
+    return star;
+  }
+  function canLock(a, S, eff) {
+    const h = holder[S];
+    if (proto !== 'pcp') return (h && h !== a) ? { ok: false, type: 'direct', sem: S, by: h, eff: eff[a] } : { ok: true };
+    const star = starOf(a);
+    if (h && h !== a) return { ok: false, type: 'direct', sem: S, by: h, star, starCeil: ceil[star], eff: eff[a] };
+    if (star !== null && eff[a] <= ceil[star]) return { ok: false, type: 'ceiling', sem: S, star, starCeil: ceil[star], by: holder[star], eff: eff[a] };
+    return { ok: true, star, starCeil: star !== null ? ceil[star] : null, eff: eff[a] };
+  }
+  function analyze() {
+    let eff = { ...base }, blk = {};
+    for (let it = 0; it < 30; it++) {
+      blk = {};
+      for (const a of active()) {
+        const op = cur(a);
+        if (tried[a] && op && op[0] === 'lock') { const r = canLock(a, op[1], eff); if (!r.ok) blk[a] = r; }
+      }
+      const ne = { ...base };
+      if (proto === 'icpp') for (const a of ids) for (const s of held[a]) ne[a] = Math.max(ne[a], ceil[s]);
+      if (proto !== 'none') {
+        let ch = true, g = 0;
+        while (ch && g++ < 60) { ch = false; for (const w in blk) { const b = blk[w].by; if (ne[w] > ne[b]) { ne[b] = ne[w]; ch = true; } } }
+      }
+      const same = ids.every(k => ne[k] === eff[k]);
+      eff = ne;
+      if (same && it > 0) break;
+    }
+    return { eff, blk };
+  }
+  function cycle(blk) {
+    for (const s in blk) {
+      const seen = []; let x = s;
+      while (blk[x] && !seen.includes(x)) { seen.push(x); x = blk[x].by; }
+      if (seen.includes(x)) return seen.slice(seen.indexOf(x));
+    }
+    return null;
+  }
+
+  for (let t = 0; t < 90; t++) {
+    const ev = [];
+    for (const tk of tasks) if (tk.rel === t) { state[tk.id] = 'active'; ev.push({ k: 'arrive', a: tk.id }); }
+    let ran = null, an = null;
+    for (let g = 0; g < 80; g++) {
+      an = analyze();
+      for (const a of ids) if (state[a] === 'active' && an.eff[a] !== prevEff[a] && !(an.blk[a])) ev.push({ k: 'prio', a, from: prevEff[a], to: an.eff[a] });
+      for (const a of ids) if (an.blk[a] && an.eff[a] !== prevEff[a]) ev.push({ k: 'prio', a, from: prevEff[a], to: an.eff[a] });
+      prevEff = an.eff;
+      const cand = active().filter(a => !an.blk[a]);
+      if (!cand.length) {
+        if (Object.keys(an.blk).length) { const c = cycle(an.blk); if (c) { deadlock = c; ev.push({ k: 'deadlock', cyc: c }); } }
+        break;
+      }
+      cand.sort((x, y) => an.eff[y] - an.eff[x] || byId[x].rel - byId[y].rel || base[y] - base[x]);
+      const r = cand[0], op = cur(r);
+      if (!op) { state[r] = 'done'; finish[r] = t; ev.push({ k: 'done', a: r }); continue; }
+      if (op[0] === 'lock') {
+        const res = canLock(r, op[1], an.eff);
+        if (!res.ok) {
+          tried[r] = true;
+          if (!prevBlk[r] || prevBlk[r].type !== res.type || prevBlk[r].by !== res.by) ev.push({ k: 'block', a: r, s: op[1], info: res, retry: !!prevBlk[r] });
+          prevBlk = { ...prevBlk, [r]: res };
+          continue;
+        }
+        const wasBlocked = !!prevBlk[r];
+        holder[op[1]] = r; held[r].push(op[1]); pc[r]++; tried[r] = false;
+        const p2 = { ...prevBlk }; delete p2[r]; prevBlk = p2;
+        ev.push({ k: 'lock', a: r, s: op[1], info: res, retry: wasBlocked });
+        continue;
+      }
+      if (op[0] === 'unlock') { holder[op[1]] = null; held[r] = held[r].filter(s => s !== op[1]); pc[r]++; ev.push({ k: 'unlock', a: r, s: op[1] }); continue; }
+      if (rem[r] == null) rem[r] = op[1];
+      ran = r; rem[r]--; if (rem[r] === 0) { pc[r]++; rem[r] = null; }
+      break;
+    }
+    for (const a in prevBlk) if (!an.blk[a] && state[a] !== 'active') delete prevBlk[a];
+    if (prevRan && ran && prevRan !== ran && state[prevRan] === 'active' && !an.blk[prevRan]) ev.push({ k: 'preempt', a: ran, b: prevRan });
+    const cells = {};
+    for (const a of ids) {
+      let st;
+      if (state[a] === 'wait') st = 'idle';
+      else if (state[a] === 'done') st = 'done';
+      else if (ran === a) st = 'run';
+      else if (an.blk[a]) st = 'blocked';
+      else if (ran && base[ran] < base[a]) st = 'push';
+      else st = 'ready';
+      cells[a] = { st, eff: an.eff[a], held: [...held[a]], blk: an.blk[a] || null };
+    }
+    let sysCeil = null;
+    for (const s of scn.sems) if (holder[s] && (sysCeil === null || ceil[s] > sysCeil)) sysCeil = ceil[s];
+    frames.push({ t, ran, cells, ev, holder: { ...holder }, sysCeil });
+    prevRan = ran;
+    if (deadlock) break;
+    if (tasks.every(tk => state[tk.id] === 'done')) { frames[frames.length - 1].tail = true; break; }
+  }
+  return { frames, finish, deadlock, ceil, base };
+}
+
+/* 시나리오 — cat: 기초 / 논문 / 심화 */
+const SCEN = {
+  preempt: {
+    cat: '기초', title: '① 선점의 기본 — 공유 자원 없음',
+    goal: '직급이 높은 사람이 오면 작업대를 바로 넘겨받는다는 기본 규칙을 확인합니다. 아직 열쇠는 등장하지 않습니다.',
+    protos: ['none'], sems: [],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 2, lv: 'H', rel: 2, ops: [['run', 2]] },
+      { id: 'J2', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['run', 4]] },
+    ],
+  },
+  bounded: {
+    cat: '기초', title: '② 제한된 블로킹 — 열쇠 하나, 두 사람',
+    goal: '사장이 인턴의 열쇠를 기다리는 직접 블로킹은 피할 수 없지만, 인턴의 금고 일 길이만큼으로 제한됩니다.',
+    protos: ['none', 'pip', 'pcp'], sems: ['S'],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 2, lv: 'H', rel: 1, ops: [['run', 1], ['lock', 'S'], ['run', 1], ['unlock', 'S'], ['run', 1]] },
+      { id: 'J2', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['lock', 'S'], ['run', 3], ['unlock', 'S'], ['run', 1]] },
+    ],
+  },
+  transitive: {
+    cat: '기초', title: '③ 추이적 상속 — 명찰이 두 단계로 전달됨',
+    goal: 'J3가 J2를 막고 J2가 J1을 막으면, PIP에서 J3는 J1의 직급까지 받습니다. PCP는 이 사슬 자체를 만들지 않습니다.',
+    protos: ['pip', 'pcp'], sems: ['S1', 'S2'],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 3, lv: 'H', rel: 4, ops: [['run', 1], ['lock', 'S2'], ['run', 1], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'J2', role: '팀장', prio: 2, lv: 'M', rel: 2, ops: [['lock', 'S2'], ['run', 1], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'J3', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['run', 1], ['lock', 'S1'], ['run', 3], ['unlock', 'S1'], ['run', 1]] },
+    ],
+  },
+  deadlock: {
+    cat: '기초', title: '④ 교착 — 반대 순서로 두 열쇠 잡기',
+    goal: '논문 3절 B에서 PIP의 첫 번째 문제로 든 교착 상황입니다. PIP는 교착을 막지 못하고, PCP는 비어 있는 열쇠도 거절하는 상한 블로킹으로 교착을 원천 차단합니다.',
+    protos: ['none', 'pip', 'pcp'], sems: ['S1', 'S2'],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 2, lv: 'H', rel: 2, ops: [['run', 1], ['lock', 'S1'], ['run', 1], ['lock', 'S2'], ['run', 1], ['unlock', 'S2'], ['unlock', 'S1'], ['run', 1]] },
+      { id: 'J2', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['run', 1], ['lock', 'S2'], ['run', 2], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['unlock', 'S2'], ['run', 1]] },
+    ],
+  },
+  ex1: {
+    cat: '논문', title: '논문 예제 1 — 무제한 우선순위 역전',
+    goal: '사장이 인턴의 열쇠를 기다리는 동안 무관한 팀장이 끼어들어 기다림이 끝없이 늘어나는 상황입니다. PIP의 명찰이 어떻게 해결하는지 봅니다.',
+    protos: ['none', 'pip', 'pcp'], sems: ['S'],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 3, lv: 'H', rel: 2, ops: [['run', 1], ['lock', 'S'], ['run', 2], ['unlock', 'S'], ['run', 1]] },
+      { id: 'J2', role: '팀장', prio: 2, lv: 'M', rel: 3, ops: [['run', 6]] },
+      { id: 'J3', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['run', 1], ['lock', 'S'], ['run', 3], ['unlock', 'S'], ['run', 1]] },
+    ],
+  },
+  ex2: {
+    cat: '논문', title: '논문 예제 2 — PCP의 교착 회피 (Fig. 1)',
+    goal: 'J1은 S1→S2, J2는 S2→S1 순서로 중첩 잠금을 합니다. PCP에서 J1은 임계 구역에 들어가기도 전에 막혀 교착이 생기지 않고, 상한이 높은 J0는 전혀 막히지 않습니다.',
+    protos: ['pip', 'pcp'], sems: ['S0', 'S1', 'S2'],
+    tasks: [
+      { id: 'J0', role: '사장', prio: 3, lv: 'P0', rel: 3, ops: [['run', 1], ['lock', 'S0'], ['run', 1], ['unlock', 'S0'], ['run', 1]] },
+      { id: 'J1', role: '팀장', prio: 2, lv: 'P1', rel: 1, ops: [['run', 1], ['lock', 'S1'], ['run', 1], ['lock', 'S2'], ['run', 1], ['unlock', 'S2'], ['unlock', 'S1'], ['run', 1]] },
+      { id: 'J2', role: '인턴', prio: 1, lv: 'P2', rel: 0, ops: [['lock', 'S2'], ['run', 2], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['run', 1], ['unlock', 'S2'], ['run', 1]] },
+    ],
+  },
+  ex3: {
+    cat: '논문', title: '논문 예제 3 — 연쇄 블로킹 vs 한 번의 블로킹',
+    goal: '논문 3절 B의 연쇄 블로킹 상황(PIP)과 4절 예제 3(PCP)은 같은 작업 구성입니다. J1은 S1과 S2를 차례로 씁니다. PIP에서는 두 열쇠를 각각 다른 사람이 들고 있어 두 번 기다리지만, PCP에서는 한 번만 기다립니다.',
+    protos: ['pip', 'pcp'], sems: ['S1', 'S2'],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 3, lv: 'H', rel: 3, ops: [['run', 1], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['run', 1], ['lock', 'S2'], ['run', 1], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'J2', role: '팀장', prio: 2, lv: 'M', rel: 2, ops: [['lock', 'S2'], ['run', 2], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'J3', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['run', 1], ['lock', 'S1'], ['run', 3], ['unlock', 'S1'], ['run', 1]] },
+    ],
+  },
+  ex4: {
+    cat: '논문', title: '논문 예제 4 — 상한 블로킹 (Fig. 2)',
+    goal: 'J0가 아무도 쓰지 않는 S0를 요청했는데도 거절되는 "상한 블로킹"을 봅니다. 자기가 든 열쇠의 상한은 자기를 막지 않는다는 점(J2의 중첩 잠금)도 확인합니다.',
+    protos: ['none', 'pip', 'pcp'], sems: ['S0', 'S1', 'S2'],
+    tasks: [
+      { id: 'J0', role: '사장', prio: 3, lv: 'P0', rel: 4, ops: [['run', 1], ['lock', 'S0'], ['run', 1], ['unlock', 'S0'], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['run', 1]] },
+      { id: 'J1', role: '팀장', prio: 2, lv: 'P1', rel: 2, ops: [['run', 1], ['lock', 'S2'], ['run', 1], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'J2', role: '인턴', prio: 1, lv: 'P2', rel: 0, ops: [['run', 1], ['lock', 'S2'], ['run', 1], ['lock', 'S1'], ['run', 2], ['unlock', 'S1'], ['run', 1], ['unlock', 'S2'], ['run', 1]] },
+    ],
+  },
+  ada: {
+    cat: '논문', title: 'Ada 논문 예제 — 작업 5개 + 서버 2개 (Fig. 2 · 3)', tbase: 1,
+    goal: 'Goodenough·Sha(1988)의 예제입니다. 서버 태스크 S1·S2를 열쇠로, 엔트리 호출을 열쇠를 들고 하는 일로 바꿔 표현했습니다. 작업 번호가 클수록 직급이 높습니다(작업 5가 최고). S1은 작업 1·2·4가 부르므로 상한 4, S2는 작업 2·5가 부르므로 상한 5입니다. 작업 2의 S2 호출 안에서 S2가 다시 S1을 부르는 중첩 호출이 있습니다. 시간은 논문 그림처럼 t1부터 셉니다.',
+    protos: ['pip', 'pcp'], sems: ['S1', 'S2'],
+    tasks: [
+      { id: 'T5', role: '사장', prio: 5, lv: '5', rel: 7, ops: [['run', 1], ['lock', 'S2'], ['run', 1], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'T4', role: '부장', prio: 4, lv: '4', rel: 5, ops: [['run', 1], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['run', 1]] },
+      { id: 'T3', role: '과장', prio: 3, lv: '3', rel: 4, ops: [['run', 2]] },
+      { id: 'T2', role: '대리', prio: 2, lv: '2', rel: 2, ops: [['run', 1], ['lock', 'S2'], ['run', 2], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['run', 1], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'T1', role: '인턴', prio: 1, lv: '1', rel: 0, ops: [['run', 1], ['lock', 'S1'], ['run', 4], ['unlock', 'S1'], ['run', 1]] },
+    ],
+  },
+  worst: {
+    cat: '심화', title: '⑤ PIP의 최악 — min(n, m)번 블로킹',
+    goal: '사장이 S1→S2→S3를 차례로 써야 하는데, 세 열쇠를 아래 세 사람이 하나씩 들고 있습니다. PIP는 세 번, PCP는 한 번 기다립니다.',
+    protos: ['pip', 'pcp'], sems: ['S1', 'S2', 'S3'],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 4, lv: 'H', rel: 4, ops: [['run', 1], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['lock', 'S2'], ['run', 1], ['unlock', 'S2'], ['lock', 'S3'], ['run', 1], ['unlock', 'S3'], ['run', 1]] },
+      { id: 'J2', role: '과장', prio: 3, lv: 'M1', rel: 2, ops: [['lock', 'S3'], ['run', 3], ['unlock', 'S3'], ['run', 1]] },
+      { id: 'J3', role: '대리', prio: 2, lv: 'M2', rel: 1, ops: [['lock', 'S2'], ['run', 3], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'J4', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['lock', 'S1'], ['run', 3], ['unlock', 'S1'], ['run', 1]] },
+    ],
+  },
+  tradeoff: {
+    cat: '심화', title: '⑥ PCP의 대가 — 무관해 보이는 대기',
+    goal: '팀장은 S2만 쓰고 S2는 팀장만 씁니다. 그래도 PCP에서는 인턴이 상한 H인 S1을 들고 있으면 팀장이 S2를 못 잡습니다. PCP는 최악의 경우를 위해 평소에 조금 손해를 보는 "비관적" 규칙입니다.',
+    protos: ['pip', 'pcp'], sems: ['S1', 'S2'],
+    tasks: [
+      { id: 'J1', role: '사장', prio: 3, lv: 'H', rel: 9, ops: [['run', 1], ['lock', 'S1'], ['run', 1], ['unlock', 'S1'], ['run', 1]] },
+      { id: 'J2', role: '팀장', prio: 2, lv: 'M', rel: 1, ops: [['lock', 'S2'], ['run', 2], ['unlock', 'S2'], ['run', 1]] },
+      { id: 'J3', role: '인턴', prio: 1, lv: 'L', rel: 0, ops: [['lock', 'S1'], ['run', 4], ['unlock', 'S1'], ['run', 1]] },
+    ],
+  },
+  icpp: {
+    cat: '심화', title: '⑦ 원조 PCP vs ICPP — 논문 예제 4로 비교',
+    goal: 'ICPP는 열쇠를 집는 순간 표지판 직급 명찰을 바로 답니다. 그래서 높은 작업은 "열쇠를 요청하다 막히는" 대신 처음부터 작업대를 못 받고 기다립니다.',
+    protos: ['pip', 'pcp', 'icpp'], sems: ['S0', 'S1', 'S2'],
+    tasks: null, // ex4와 같은 작업 (아래에서 복사)
+  },
+};
+SCEN.icpp.tasks = SCEN.ex4.tasks;
+
+</script>
+<script>
+/* ===== 화면: 시뮬레이터 + 예측 퀴즈 ===== */
+const PROTO = { none: '프로토콜 없음', pip: 'PIP', pcp: 'PCP', icpp: 'ICPP' };
+const SEMCOL = { S: 'var(--sS)', S0: 'var(--sS0)', S1: 'var(--sS1)', S2: 'var(--sS2)', S3: 'var(--sS3)' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function josa(word, pair) {
+  const [a, b] = pair.split('/');
+  const c = word.charCodeAt(word.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return b;
+  return (c - 0xac00) % 28 ? a : b;
+}
+function mk(scn) {
+  const byId = Object.fromEntries(scn.tasks.map(t => [t.id, t]));
+  const lv = p => { const t = scn.tasks.find(t => t.prio === p); return t ? t.lv : '–'; };
+  const N = a => `<b>${a}</b>(${byId[a].role})`;
+  const J = (a, pair) => N(a) + josa(byId[a].role, pair);
+  return { byId, lv, N, J };
+}
+
+function describe(e, scn, proto, ceil) {
+  const { lv, N, J } = mk(scn);
+  switch (e.k) {
+    case 'arrive': return `${J(e.a, '이/가')} 도착했습니다.`;
+    case 'lock': return `${J(e.a, '이/가')} ${e.s} 열쇠를 집었습니다${proto === 'icpp' ? ` — 즉시 상한 ${lv(ceil[e.s])} 명찰을 답니다` : ''}.`;
+    case 'unlock': return `${J(e.a, '이/가')} ${e.s} 열쇠를 반납했습니다.`;
+    case 'block': return e.info.type === 'ceiling'
+      ? `<span class="bad">${J(e.a, '은/는')} ${e.s} 열쇠를 원하지만, 비어 있는데도 거절됩니다 (상한 블로킹 · ${N(e.info.by)}의 ${e.info.star} 상한 ${lv(e.info.starCeil)}).</span>`
+      : `<span class="bad">${J(e.a, '은/는')} ${e.s} 열쇠를 원하지만 ${J(e.info.by, '이/가')} 들고 있어 기다립니다 (직접 블로킹).</span>`;
+    case 'prio': return e.to > e.from
+      ? `${J(e.a, '이/가')} ${lv(e.to)} 명찰을 답니다 (실행 우선순위 ${lv(e.from)} → ${lv(e.to)}).`
+      : `${J(e.a, '은/는')} 명찰을 바꿉니다 (실행 우선순위 ${lv(e.from)} → ${lv(e.to)}).`;
+    case 'preempt': return `${J(e.a, '이/가')} ${J(e.b, '을/를')} 밀어내고 작업대를 차지합니다.`;
+    case 'done': return `${J(e.a, '이/가')} 일을 마쳤습니다. ✓`;
+    case 'deadlock': return `<span class="bad">교착! ${e.cyc.map(N).join(' ⇄ ')} — 서로가 서로의 열쇠를 기다려 아무도 진행할 수 없습니다.</span>`;
+  }
+  return '';
+}
+
+function reason(e, scn, proto, ceil, deadlockHere) {
+  const { lv, N, J } = mk(scn);
+  const i = e.info || {};
+  if (e.k === 'lock') {
+    if (proto !== 'pcp') return `${e.s} 열쇠가 비어 있으므로 바로 집을 수 있습니다.` + (proto === 'icpp' ? ` ICPP이므로 집는 순간 실행 우선순위가 ${e.s}의 상한 ${lv(ceil[e.s])}로 올라갑니다.` : '');
+    if (i.star == null) return `PCP 검사: <b>다른 작업이</b> 든 열쇠가 하나도 없습니다. 그러니 상한 검사를 통과해 ${e.s} 열쇠를 집습니다. (자기가 든 열쇠는 검사 대상이 아닙니다.)`;
+    return `PCP 검사: 다른 작업이 든 열쇠 중 상한이 가장 높은 것은 ${e.info.star}(상한 ${lv(i.starCeil)})입니다. ${J(e.a, '의/의')} 실행 우선순위 ${lv(i.eff)}가 그보다 <b>엄격히 높으므로</b> 통과합니다.`;
+  }
+  if (e.k === 'block') {
+    let s;
+    if (i.type === 'ceiling') s = `${e.s} 열쇠는 비어 있습니다. 하지만 ${J(i.by, '이/가')} 든 ${i.star}의 상한이 ${lv(i.starCeil)}이고, ${J(e.a, '의/의')} 실행 우선순위 ${lv(i.eff)}는 그보다 높지 않습니다(같거나 낮음). 그래서 <b>상한 블로킹</b>됩니다. ${J(i.by, '이/가')} ${lv(i.eff)} 명찰을 빌려 먼저 일을 끝냅니다.`;
+    else s = `${e.s} 열쇠를 ${J(i.by, '이/가')} 들고 있으므로 기다려야 합니다(<b>직접 블로킹</b>).` + (proto === 'none'
+      ? ` 프로토콜이 없으므로 ${J(i.by, '은/는')} 원래 직급 그대로 일합니다. 그 사이 다른 작업이 끼어들 수 있습니다.`
+      : ` ${J(i.by, '이/가')} ${J(e.a, '의/의')} 직급 ${lv(i.eff)} 명찰을 빌려 일합니다.`);
+    if (deadlockHere) s += ` 그런데 ${J(i.by, '도/도')} 이미 ${J(e.a, '이/가')} 든 열쇠를 기다리고 있습니다. 서로가 서로를 기다리는 <b>교착</b>입니다.`;
+    return s;
+  }
+  return '';
+}
+
+/* 이 프레임을 보여 주기 전에 낼 퀴즈 */
+function genQuiz(res, i, scn, proto) {
+  const { lv, N, J } = mk(scn);
+  const tb = scn.tbase || 0;
+  const f = res.frames[i], prev = res.frames[i - 1];
+  const evs = f.ev;
+  const ctx = [];
+  const qi = evs.findIndex(e => e.k === 'block' || e.k === 'lock');
+  if (qi >= 0) {
+    const e = evs[qi];
+    for (const c of evs.slice(0, qi)) if (c.k !== 'prio') ctx.push(describe(c, scn, proto, res.ceil));
+    const dl = e.k === 'block' && evs.some(x => x.k === 'deadlock') && evs.filter(x => x.k === 'block').pop() === e;
+    const opts = ['열쇠 획득', '직접 블로킹 (들고 있는 사람을 기다림)'];
+    if (proto === 'pcp') opts.push('상한 블로킹 (비어 있어도 거절)');
+    if (scn.sems.length >= 2 && proto !== 'icpp') opts.push('교착 발생');
+    const ans = e.k === 'lock' ? 0 : dl ? opts.length - 1 : e.info.type === 'ceiling' ? 2 : 1;
+    return { t: f.t + tb, ctx, q: `${J(e.a, '이/가')} ${e.s} 열쇠를 ${e.retry ? '<b>다시</b> ' : ''}요청합니다. 어떻게 될까요?`, opts, ans, exp: reason(e, scn, proto, res.ceil, dl) };
+  }
+  const pe = evs.find(e => e.k === 'prio' && e.to > e.from);
+  if (pe) {
+    for (const c of evs) if (c.k !== 'prio') ctx.push(describe(c, scn, proto, res.ceil));
+    const lvs = [...new Set(scn.tasks.map(t => t.prio))].sort((a, b) => b - a);
+    const blocked = Object.entries(f.cells).filter(([, c]) => c.blk && c.blk.by === pe.a).map(([w]) => w);
+    const exp = proto === 'icpp'
+      ? `ICPP에서는 열쇠를 들고 있는 동안 그 열쇠의 상한으로 실행합니다.`
+      : `${J(pe.a, '이/가')} ${blocked.length ? blocked.map(N).join(', ') + '의 길을 막고 있어서' : '더 높은 작업을 (추이적으로) 막고 있어서'} 그중 가장 높은 직급 ${lv(pe.to)}의 명찰을 빌립니다.`;
+    return { t: f.t + tb, ctx, q: `${J(pe.a, '의/의')} 실행 우선순위(명찰)는 이제 무엇이 될까요?`, opts: lvs.map(lv), ans: lvs.indexOf(pe.to), exp };
+  }
+  const live = Object.values(f.cells).filter(c => c.st !== 'idle' && c.st !== 'done').length;
+  if (live >= 2 && (!prev || prev.ran !== f.ran)) {
+    for (const c of evs) if (c.k !== 'prio' && c.k !== 'preempt') ctx.push(describe(c, scn, proto, res.ceil));
+    const ids = scn.tasks.map(t => t.id);
+    const opts = ids.map(a => `${a}(${mk(scn).byId[a].role})`).concat(['아무도 못 함']);
+    const ans = f.ran ? ids.indexOf(f.ran) : opts.length - 1;
+    const blk = Object.entries(f.cells).filter(([, c]) => c.st === 'blocked').map(([w]) => N(w));
+    const exp = f.ran
+      ? `블로킹되지 않은 작업 중 <b>실행 우선순위</b>(빌린 명찰 포함)가 가장 높은 ${J(f.ran, '이/가')} 작업대를 씁니다 (실행 우선순위 ${lv(f.cells[f.ran].eff)}).` + (blk.length ? ` 블로킹된 작업: ${blk.join(', ')}.` : '')
+      : `실행할 수 있는 작업이 없습니다.`;
+    return { t: f.t + tb, ctx, q: `다음 한 칸(t=${f.t + tb}~${f.t + tb + 1}) 동안 작업대를 쓰는 사람은?`, opts, ans, exp };
+  }
+  return null;
+}
+
+let SIM_ID = 0;
+function makeSim(host, opts) {
+  const id = ++SIM_ID;
+  const S = { key: opts.key, proto: null, rel: {}, res: null, cur: 0, quiz: opts.quiz !== false, answered: new Set(), score: { ok: 0, n: 0 }, pre: null, timer: null, pending: null };
+  host.classList.add('sim');
+  host.innerHTML = `
+    <div class="sim-top">
+      ${opts.selectable ? `<select class="sim-scn" aria-label="시나리오 선택">${['기초', '논문', '심화'].map(c => `<optgroup label="${c}">${Object.entries(SCEN).filter(([, v]) => v.cat === c).map(([k, v]) => `<option value="${k}">${esc(v.title)}</option>`).join('')}</optgroup>`).join('')}</select>` : ''}
+      <div class="sim-title"></div><span class="sim-cat pill"></span>
+    </div>
+    <div class="sim-desc"></div>
+    <div class="sim-ops"></div>
+    <div class="sim-ctrl">
+      <div class="seg sim-proto" role="group" aria-label="프로토콜"></div>
+      <label class="qtoggle"><input type="checkbox" class="sim-quiz"> 🧩 예측 퀴즈</label>
+      <span class="sim-score pill"></span>
+    </div>
+    <div class="sim-ctrl">
+      <button class="btn sim-reset" title="처음으로">⏮</button>
+      <button class="btn sim-back" title="한 칸 뒤로">◀</button>
+      <button class="btn sim-play" title="재생/정지">▶ 재생</button>
+      <button class="btn sim-step" title="한 칸 앞으로">한 칸 ▶</button>
+      <span class="tlabel sim-t"></span>
+      <input type="range" class="sim-range" min="0" value="0" aria-label="시간">
+    </div>
+    <div class="sim-pre"></div>
+    <div class="chartwrap"><svg class="sim-svg" role="img"></svg></div>
+    <div class="sim-quizbox"></div>
+    <details class="sim-rel"><summary>도착 시각 바꿔 보기</summary><div class="sim-relin"></div></details>
+    <div class="panels">
+      <div class="panel"><h4>지금 이 순간</h4><div class="sim-state"></div></div>
+      <div class="panel"><h4>무슨 일이 있었나</h4><ul class="narr sim-narr"></ul></div>
+    </div>
+    <div class="panel" style="margin-top:12px"><h4>프로토콜별 결과 비교 (완료 시각 · 블로킹된 시간)</h4><div class="sim-cmp"></div></div>`;
+  const $ = s => host.querySelector(s);
+  const scn = () => SCEN[S.key];
+
+  function load(key, keepProto) {
+    S.key = key;
+    const sc = scn();
+    if (!keepProto || !sc.protos.includes(S.proto)) S.proto = opts.proto && sc.protos.includes(opts.proto) ? opts.proto : sc.protos[0];
+    S.rel = {};
+    $('.sim-title').textContent = sc.title;
+    $('.sim-cat').textContent = sc.cat;
+    const tb = sc.tbase || 0;
+    $('.sim-desc').innerHTML = sc.goal;
+    $('.sim-ops').innerHTML = `<div class="ops-head">각 작업의 일 <span>(P(S) = 열쇠 S 집기 · V(S) = 반납 · 실행n = n칸 동안 일하기)</span></div>` +
+      sc.tasks.map(t => `<div class="ops-row"><b>${t.id}</b>(${t.role}·${t.lv}) <span class="ops-rel">도착 t=${(S.rel[t.id] != null ? S.rel[t.id] : t.rel) + tb}</span> <code>${t.ops.map(o => o[0] === 'run' ? `실행${o[1]}` : o[0] === 'lock' ? `P(${o[1]})` : `V(${o[1]})`).join(' → ')}</code></div>`).join('');
+    $('.sim-relin').innerHTML = sc.tasks.map(t => `<label>${t.id}(${t.role}) <input type="number" min="${tb}" max="${20 + tb}" value="${t.rel + tb}" data-id="${t.id}"></label>`).join('');
+    $('.sim-relin').querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => {
+      const v = Math.max(tb, Math.min(20 + tb, parseInt(inp.value) || 0)); inp.value = v; S.rel[inp.dataset.id] = v - tb; refreshOps(); run();
+    }));
+    renderProtoBtns();
+    run();
+  }
+  function refreshOps() {
+    const sc = scn(), tb = sc.tbase || 0;
+    host.querySelectorAll('.ops-rel').forEach((e, k) => { const t = sc.tasks[k]; e.textContent = `도착 t=${(S.rel[t.id] != null ? S.rel[t.id] : t.rel) + tb}`; });
+  }
+  function renderProtoBtns() {
+    $('.sim-proto').innerHTML = scn().protos.map(p => `<button data-p="${p}" class="${p === S.proto ? 'on' : ''}" aria-pressed="${p === S.proto}">${PROTO[p]}</button>`).join('');
+    $('.sim-proto').querySelectorAll('button').forEach(b => b.onclick = () => { S.proto = b.dataset.p; renderProtoBtns(); run(); });
+  }
+  function run() {
+    stop();
+    S.res = simulate(scn(), S.proto, S.rel);
+    S.cur = 0; S.answered = new Set(); S.pending = null; S.pre = null;
+    $('.sim-range').max = S.res.frames.length;
+    renderCmp();
+    renderPre();
+    render();
+  }
+  function topTask() { return scn().tasks.reduce((a, b) => (b.prio > a.prio ? b : a)); }
+
+  /* 시작 전 예측 */
+  function renderPre() {
+    const box = $('.sim-pre');
+    if (!S.quiz || scn().protos.length < 1) { box.innerHTML = ''; return; }
+    const top = topTask(), sc = scn();
+    const results = sc.protos.map(p => simulate(sc, p, S.rel));
+    const mine = S.res;
+    const tb = sc.tbase || 0;
+    const val = r => r.deadlock ? '교착으로 끝나지 못함' : `t=${r.finish[top.id] + tb}`;
+    let opts = [...new Set(results.map(val).concat([val(mine)]))];
+    const nums = opts.filter(o => o.startsWith('t=')).map(o => +o.slice(2));
+    const fin = mine.deadlock ? null : mine.finish[top.id] + tb;
+    const extra = fin != null ? [fin - 2, fin + 1, fin + 3] : [8, 10];
+    for (const x of extra) if (opts.length < 4 && x > 0 && !nums.includes(x)) { opts.push(`t=${x}`); nums.push(x); }
+    if (!opts.includes('교착으로 끝나지 못함') && sc.sems.length >= 2 && opts.length < 5) opts.push('교착으로 끝나지 못함');
+    opts.sort((a, b) => (a.startsWith('t=') ? +a.slice(2) : 999) - (b.startsWith('t=') ? +b.slice(2) : 999));
+    S.pre = { opts, ans: opts.indexOf(val(mine)), pick: null };
+    box.innerHTML = `<div class="qcard pre"><div class="qhead">🔮 시작 전 예측 · ${PROTO[S.proto]}</div>
+      <div class="qq">${mk(sc).J(top.id, '은/는')} 언제 일을 마칠까요? (지금 고르고, 끝까지 재생하면 정답이 공개됩니다)</div>
+      <div class="qopts">${opts.map((o, k) => `<button class="qopt" data-k="${k}">${o}</button>`).join('')}</div></div>`;
+    box.querySelectorAll('.qopt').forEach(b => b.onclick = () => {
+      S.pre.pick = +b.dataset.k;
+      box.querySelectorAll('.qopt').forEach(x => x.classList.toggle('picked', x === b));
+      box.querySelector('.qq').insertAdjacentHTML('afterend', box.querySelector('.qnote') ? '' : `<div class="qnote">예측을 저장했습니다. ▶로 진행해 보세요.</div>`);
+    });
+  }
+  function revealPre() {
+    if (!S.pre || S.cur < S.res.frames.length) return;
+    const box = $('.sim-pre'), card = box.querySelector('.qcard');
+    if (!card || card.dataset.done) return;
+    card.dataset.done = 1;
+    box.querySelectorAll('.qopt').forEach((b, k) => { b.disabled = true; if (k === S.pre.ans) b.classList.add('right'); else if (k === S.pre.pick) b.classList.add('wrong'); });
+    const ok = S.pre.pick === S.pre.ans;
+    card.insertAdjacentHTML('beforeend', `<div class="qfb ${S.pre.pick == null ? '' : ok ? 'ok' : 'no'}">${S.pre.pick == null ? '예측하지 않았습니다.' : ok ? '예측 적중! 🎯' : '예측과 달랐습니다.'} 정답: <b>${S.pre.opts[S.pre.ans]}</b></div>`);
+  }
+
+  /* 진행 */
+  function canAdvance() { return S.cur < S.res.frames.length; }
+  function step() {
+    if (!canAdvance()) { stop(); return false; }
+    if (S.pending != null) { stop(); return false; }
+    const i = S.cur;
+    if (S.quiz && !S.answered.has(i)) {
+      const q = genQuiz(S.res, i, scn(), S.proto);
+      if (q) { stop(); showQuiz(i, q); return false; }
+    }
+    S.cur++;
+    render();
+    return true;
+  }
+  function showQuiz(i, q) {
+    S.pending = i;
+    const box = $('.sim-quizbox');
+    box.innerHTML = `<div class="qcard"><div class="qhead">🧩 예측 퀴즈 · t = ${q.t}</div>
+      ${q.ctx.length ? `<ul class="qctx">${q.ctx.map(c => `<li>${c}</li>`).join('')}</ul>` : ''}
+      <div class="qq">${q.q}</div>
+      <div class="qopts">${q.opts.map((o, k) => `<button class="qopt" data-k="${k}">${o}</button>`).join('')}</div>
+      <div class="qafter"></div></div>`;
+    box.querySelectorAll('.qopt').forEach(b => b.onclick = () => {
+      const k = +b.dataset.k, ok = k === q.ans;
+      S.score.n++; if (ok) S.score.ok++;
+      S.answered.add(i);
+      box.querySelectorAll('.qopt').forEach((x, j) => { x.disabled = true; if (j === q.ans) x.classList.add('right'); else if (j === k) x.classList.add('wrong'); });
+      box.querySelector('.qafter').innerHTML = `<div class="qfb ${ok ? 'ok' : 'no'}">${ok ? '정답! ✅' : `아쉬워요 ❌ 정답: <b>${q.opts[q.ans]}</b>`}</div><div class="qexp">${q.exp}</div>
+        <button class="btn qnext">결과 보기 ▶</button>`;
+      renderScore();
+      const nb = box.querySelector('.qnext'); nb.focus();
+      nb.onclick = () => { box.innerHTML = ''; S.pending = null; S.cur = i + 1; render(); };
+    });
+    box.querySelector('.qopt').focus({ preventScroll: true });
+    render();
+  }
+  function play() {
+    if (S.timer) { stop(); return; }
+    if (!canAdvance()) S.cur = 0, render();
+    $('.sim-play').textContent = '⏸ 정지';
+    S.timer = setInterval(() => { if (!step()) stop(); }, 650);
+  }
+  function stop() { if (S.timer) clearInterval(S.timer); S.timer = null; const b = host.querySelector('.sim-play'); if (b) b.textContent = '▶ 재생'; }
+  function clearQuiz() { S.pending = null; $('.sim-quizbox').innerHTML = ''; }
+
+  $('.sim-play').onclick = play;
+  $('.sim-step').onclick = () => { stop(); step(); };
+  $('.sim-back').onclick = () => { stop(); clearQuiz(); if (S.cur > 0) S.cur--; render(); };
+  $('.sim-reset').onclick = () => { stop(); clearQuiz(); S.cur = 0; S.answered = new Set(); render(); };
+  $('.sim-range').oninput = e => { stop(); clearQuiz(); S.cur = +e.target.value; for (let k = 0; k < S.cur; k++) S.answered.add(k); render(); };
+  $('.sim-quiz').checked = S.quiz;
+  $('.sim-quiz').onchange = e => { S.quiz = e.target.checked; clearQuiz(); renderPre(); renderScore(); };
+  if ($('.sim-scn')) { $('.sim-scn').value = S.key; $('.sim-scn').onchange = e => { stop(); clearQuiz(); load(e.target.value, true); }; }
+  host.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); stop(); step(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); $('.sim-back').click(); }
+  });
+
+  function renderScore() { $('.sim-score').textContent = S.quiz ? `점수 ${S.score.ok} / ${S.score.n}` : '퀴즈 끔'; }
+
+  function render() {
+    const res = S.res, sc = scn(), { lv, N, J } = mk(sc);
+    const F = res.frames, n = F.length;
+    $('.sim-range').value = S.cur;
+    const tb = sc.tbase || 0;
+    $('.sim-t').textContent = S.cur === 0 ? '시작 전' : S.cur >= n ? `끝 (t=${F[n - 1].t + tb + (F[n - 1].tail ? 0 : 1)})` : `t = ${S.cur + tb}`;
+    renderScore();
+    drawChart();
+    // 상태
+    if (S.cur === 0) { $('.sim-state').innerHTML = '<p style="margin:0;color:var(--muted)">▶ 또는 "한 칸 ▶"을 눌러 시작하세요. 키보드 ←/→도 됩니다.</p>'; $('.sim-narr').innerHTML = ''; }
+    else {
+      const f = F[S.cur - 1];
+      const stName = { idle: '도착 전', done: '완료', run: '실행 중', blocked: '블로킹', push: '밀림(PT)', ready: '대기(선점됨)' };
+      let h = `<table><tr><th>작업</th><th>상태</th><th>직급 → 실행</th><th>든 열쇠</th></tr>`;
+      for (const t of sc.tasks) {
+        const c = f.cells[t.id];
+        const why = c.st === 'blocked' ? ` <span class="why">${c.blk.type === 'ceiling' ? '상한' : '직접'} · ${c.blk.by} 때문</span>` : c.st === 'push' ? ` <span class="why">${f.ran} 때문</span>` : '';
+        const inh = c.eff !== t.prio && c.st !== 'idle' && c.st !== 'done';
+        h += `<tr><td>${N(t.id)}</td><td><span class="st ${c.st}">${stName[c.st]}</span>${why}</td><td>${t.lv}${inh ? ` → <b style="color:var(--gold)">${lv(c.eff)}</b>` : ''}</td><td>${c.held.join(', ') || '–'}</td></tr>`;
+      }
+      h += `</table>`;
+      if (sc.sems.length) {
+        h += `<table><tr><th>열쇠</th><th>상한(표지판)</th><th>들고 있는 사람</th></tr>` + sc.sems.map(s => `<tr><td><span class="sw" style="background:${SEMCOL[s]}"></span> ${s}</td><td>${lv(res.ceil[s])}</td><td>${f.holder[s] ? N(f.holder[s]) : '–'}</td></tr>`).join('') + `</table>`;
+      }
+      $('.sim-state').innerHTML = h;
+      const lines = [`<li class="tick">t = ${f.t + tb}${f.tail ? '' : ` ~ ${f.t + tb + 1}`}</li>`].concat(f.ev.map(e => `<li>${describe(e, sc, S.proto, res.ceil)}</li>`));
+      if (f.ran) lines.push(`<li>작업대: ${N(f.ran)} (실행 우선순위 ${lv(f.cells[f.ran].eff)})</li>`);
+      for (const t of sc.tasks) if (f.cells[t.id].st === 'push') lines.push(`<li><span class="bad">${J(t.id, '은/는')} 열쇠와 상관없는데도 ${J(f.ran, '이/가')} 단 명찰 때문에 밀려 있습니다 (push-through 블로킹).</span></li>`);
+      $('.sim-narr').innerHTML = lines.join('');
+    }
+    revealPre();
+  }
+
+  function drawChart() {
+    const res = S.res, sc = scn(), { lv } = mk(sc), F = res.frames, n = F.length;
+    const svg = $('.sim-svg'), NS = 'http://www.w3.org/2000/svg';
+    const showCeil = S.proto === 'pcp' || S.proto === 'icpp';
+    const rows = sc.tasks.length + (showCeil ? 1 : 0);
+    const L = 92, CW = 34, RH = 34, TOP = 22, W = L + CW * Math.max(n, 12) + 16, H = TOP + RH * rows + 26;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    svg.setAttribute('aria-label', `${sc.title} · ${PROTO[S.proto]} 실행 타임라인`);
+    let out = `<defs>
+      <pattern id="hb${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--blk)" opacity=".18"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--blk)" stroke-width="2.2"/></pattern>
+      <pattern id="hp${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="6" height="6" fill="var(--push)" opacity=".15"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--push)" stroke-width="2"/></pattern></defs>`;
+    for (let k = 0; k <= Math.max(n, 12); k++) {
+      const x = L + k * CW;
+      out += `<line x1="${x}" y1="${TOP - 4}" x2="${x}" y2="${TOP + RH * rows}" stroke="var(--line)" stroke-width="${k % 5 ? .6 : 1.2}"/>`;
+      out += `<text x="${x}" y="${TOP - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${k + (sc.tbase || 0)}</text>`;
+    }
+    sc.tasks.forEach((t, ri) => {
+      const y = TOP + ri * RH;
+      out += `<text x="${L - 8}" y="${y + RH / 2 + 4}" text-anchor="end" font-size="12.5" fill="var(--fg)"><tspan font-weight="700">${t.id}</tspan> ${t.role}·${t.lv}</text>`;
+      out += `<line x1="${L}" y1="${y + RH}" x2="${L + CW * Math.max(n, 12)}" y2="${y + RH}" stroke="var(--line)" stroke-width=".6"/>`;
+      for (let k = 0; k < Math.min(S.cur, n); k++) {
+        const f = F[k], c = f.cells[t.id];
+        if (f.tail) continue;
+        const x = L + k * CW + 2, w = CW - 4, yy = y + 6, h = RH - 12;
+        if (c.st === 'run') {
+          const inner = c.held[c.held.length - 1];
+          out += `<rect x="${x}" y="${yy}" width="${w}" height="${h}" rx="3" fill="${inner ? SEMCOL[inner] : 'var(--run)'}"/>`;
+          if (c.held.length > 1) out += `<rect x="${x}" y="${yy + h - 5}" width="${w}" height="5" fill="${SEMCOL[c.held[c.held.length - 2]]}"/>`;
+          if (c.eff !== t.prio) out += `<rect x="${x - 1}" y="${yy - 1}" width="${w + 2}" height="${h + 2}" rx="4" fill="none" stroke="var(--gold)" stroke-width="2.6"/><text x="${x + w / 2}" y="${yy + h / 2 + 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">${lv(c.eff)}</text>`;
+          else if (inner) out += `<text x="${x + w / 2}" y="${yy + h / 2 + 4}" text-anchor="middle" font-size="10" fill="#fff">${inner}</text>`;
+        } else if (c.st === 'blocked') {
+          out += `<rect x="${x}" y="${yy}" width="${w}" height="${h}" rx="3" fill="url(#hb${id})"/><text x="${x + w / 2}" y="${yy + h / 2 + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--fg)">${c.blk.type === 'ceiling' ? '상한' : '직접'}</text>`;
+        } else if (c.st === 'push') {
+          out += `<rect x="${x}" y="${yy}" width="${w}" height="${h}" rx="3" fill="url(#hp${id})"/><text x="${x + w / 2}" y="${yy + h / 2 + 4}" text-anchor="middle" font-size="10" font-weight="700" fill="var(--fg)">PT</text>`;
+        } else if (c.st === 'ready') {
+          out += `<line x1="${x}" y1="${yy + h / 2}" x2="${x + w}" y2="${yy + h / 2}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+        }
+      }
+      const fin = res.finish[t.id];
+      if (fin != null && S.cur > 0 && F[Math.min(S.cur, n) - 1].t >= fin) out += `<text x="${L + fin * CW + 3}" y="${y + RH / 2 + 4}" font-size="13" fill="var(--ok)">✓</text>`;
+      if (t.rel != null) {
+        const r = S.rel[t.id] != null ? S.rel[t.id] : t.rel;
+        out += `<path d="M${L + r * CW} ${y + 3} l0 ${RH - 6}" stroke="var(--fg)" stroke-width="1" opacity=".45"/><path d="M${L + r * CW - 3} ${y + 6} l3 -4 l3 4" fill="none" stroke="var(--fg)" stroke-width="1" opacity=".45"/>`;
+      }
+    });
+    if (showCeil) {
+      const y = TOP + sc.tasks.length * RH;
+      out += `<text x="${L - 8}" y="${y + RH / 2 + 4}" text-anchor="end" font-size="11.5" fill="var(--muted)">시스템 상한</text>`;
+      for (let k = 0; k < Math.min(S.cur, n); k++) {
+        const f = F[k]; if (f.tail || f.sysCeil == null) continue;
+        out += `<text x="${L + k * CW + CW / 2}" y="${y + RH / 2 + 4}" text-anchor="middle" font-size="11" fill="var(--muted)">${lv(f.sysCeil)}</text>`;
+      }
+    }
+    const cx = L + Math.min(S.cur, Math.max(n, 12)) * CW;
+    out += `<line x1="${cx}" y1="${TOP - 4}" x2="${cx}" y2="${TOP + RH * rows + 4}" stroke="var(--accent)" stroke-width="2.4"/>`;
+    if (res.deadlock && S.cur >= n) out += `<text x="${L + (n - 1) * CW + CW}" y="${TOP + RH * rows + 18}" font-size="13" font-weight="700" fill="var(--blk)">  ← 교착! 여기서 멈춤</text>`;
+    else out += `<text x="${L}" y="${TOP + RH * rows + 18}" font-size="10.5" fill="var(--muted)">시간 →   (세로선 = 도착 시각)</text>`;
+    svg.innerHTML = out;
+  }
+
+  function renderCmp() {
+    const sc = scn();
+    const all = sc.protos.map(p => [p, simulate(sc, p, S.rel)]);
+    let h = `<table class="cmp"><tr><th>작업</th>${all.map(([p]) => `<th>${PROTO[p]}</th>`).join('')}</tr>`;
+    for (const t of sc.tasks) {
+      const vals = all.map(([, r]) => r.deadlock && r.finish[t.id] == null ? null : r.finish[t.id]);
+      const best = Math.min(...vals.filter(v => v != null));
+      h += `<tr><td>${t.id}(${t.role})</td>` + all.map(([, r], k) => {
+        const blkT = r.frames.filter(f => !f.tail && (f.cells[t.id].st === 'blocked' || f.cells[t.id].st === 'push')).length;
+        const v = vals[k];
+        if (v == null) return `<td class="badc">교착 ✗</td>`;
+        return `<td class="${v === best && vals.some(x => x !== best) ? 'good' : ''}">t=${v + (sc.tbase || 0)} · 블로킹 ${blkT}</td>`;
+      }).join('') + `</tr>`;
+    }
+    $('.sim-cmp').innerHTML = h + `</table>`;
+  }
+
+  load(opts.key);
+  return S;
+}
+
+function legendHTML() {
+  return `<span><i class="sw" style="background:var(--run)"></i>실행 (열쇠 없음)</span>
+    <span><i class="sw" style="background:var(--sS1)"></i>열쇠 들고 실행 (색 = 열쇠, 아래 띠 = 바깥 열쇠)</span>
+    <span><i class="sw" style="background:var(--sS2);outline:2.5px solid var(--gold)"></i>금테 + 글자 = 빌린 명찰(실행 우선순위)</span>
+    <span><i class="sw" style="background:repeating-linear-gradient(45deg,var(--blk) 0 2px,transparent 2px 5px)"></i>블로킹 (직접 / 상한)</span>
+    <span><i class="sw" style="background:repeating-linear-gradient(-45deg,var(--push) 0 2px,transparent 2px 5px)"></i>PT = push-through 블로킹</span>
+    <span><i class="sw" style="border-top:2px dashed var(--muted);height:0"></i>선점되어 대기</span>`;
+}
+document.querySelectorAll('.legend-slot').forEach(e => e.innerHTML = legendHTML());
+
+/* 스케줄 가능성 계산기 */
+function initCalc() {
+  const host = document.getElementById('calc');
+  const PRESETS = { ex: [[40, 100, 20], [40, 150, 30], [100, 350, 0]], harm: [[1, 2, 1], [1, 4, 1], [2, 8, 0]] };
+  const rows = PRESETS.ex;
+  host.innerHTML = `<div class="preset"><button class="btn" data-pre="ex">논문 5절: 3개 태스크 예제</button> <button class="btn" data-pre="harm">논문 5절: 조화 주기 예제 (B₁ = B₂ = 1)</button></div><table><tr><th>작업</th><th>C (실행)</th><th>T (주기)</th><th>B (최악 블로킹)</th></tr>${rows.map((r, i) => `<tr><td>τ<sub>${i + 1}</sub></td>${r.map((v, j) => `<td><input type="number" min="0" value="${v}" data-i="${i}" data-j="${j}"></td>`).join('')}</tr>`).join('')}</table><div class="calc-out"></div>`;
+  const out = host.querySelector('.calc-out');
+  function calc() {
+    const R = rows.map((r, i) => r.map((_, j) => +host.querySelector(`input[data-i="${i}"][data-j="${j}"]`).value || 0));
+    let h = `<table><tr><th>작업</th><th>정리 16: Σ C/T + B/T ≤ i(2<sup>1/i</sup>−1)</th><th>정리 18: 스케줄링 시점 검사</th></tr>`;
+    const sorted = R.every((r, i) => i === 0 || R[i - 1][1] <= r[1]);
+    for (let i = 0; i < R.length; i++) {
+      const [Ci, Ti, Bi] = R[i];
+      let u = 0; for (let j = 0; j <= i; j++) u += R[j][0] / R[j][1];
+      const lhs = u + Bi / Ti, bound = (i + 1) * (Math.pow(2, 1 / (i + 1)) - 1);
+      const pts = [];
+      for (let k = 0; k <= i; k++) for (let l = 1; l * R[k][1] <= Ti; l++) pts.push(l * R[k][1]);
+      const uniq = [...new Set(pts)].sort((a, b) => a - b);
+      let pass = null; const tried = [];
+      for (const p of uniq) {
+        let d = Ci + Bi; const parts = [];
+        for (let j = 0; j < i; j++) { const m = Math.ceil(p / R[j][1]); d += m * R[j][0]; parts.push(`${m}·${R[j][0]}`); }
+        tried.push({ p, d, s: `${parts.concat([Ci, Bi]).join(' + ')} = ${d} ${d <= p ? '≤' : '>'} ${p}` });
+        if (d <= p && pass == null) pass = p;
+      }
+      h += `<tr><td>τ<sub>${i + 1}</sub></td><td>${lhs.toFixed(3)} ${lhs <= bound ? '≤' : '>'} ${bound.toFixed(3)} → <span class="${lhs <= bound ? 'pass' : 'fail'}">${lhs <= bound ? '통과' : '불충분'}</span></td>
+        <td>${tried.map(x => `<div style="${x.p === pass ? 'font-weight:700' : 'color:var(--muted)'}">p=${x.p}: ${x.s}</div>`).join('')}<span class="${pass != null ? 'pass' : 'fail'}">${pass != null ? `스케줄 가능 (p=${pass}에서 충족)` : '이 검사로는 보장 안 됨'}</span></td></tr>`;
+    }
+    out.innerHTML = h + `</table>` + (sorted ? '' : `<p class="fail" style="font-size:.9rem">주의: rate monotonic에서는 주기가 짧을수록 우선순위가 높으므로, T가 작은 순서로 입력하세요.</p>`) +
+      `<p style="font-size:.88rem;color:var(--muted);margin:.4em 0 0">정리 16은 간단하지만 보수적인 충분 조건입니다. 정리 18은 작업 i의 마감 전 "스케줄링 시점" 중 하나라도 일이 끝나는지를 확인합니다. B<sub>i</sub>가 최악값이므로 둘 다 충분 조건입니다.</p>` +
+      (R.every((r, i) => i === 0 || r[1] % R[i - 1][1] === 0) ? `<p style="font-size:.88rem;margin:.4em 0 0"><b>조화 주기:</b> 모든 주기가 앞 주기의 배수이면 사용률 상한이 100%가 됩니다. 그래서 논문의 조화 예제는 정리 16의 i(2<sup>1/i</sup>−1) 대신 "각 식 ≤ 1"로 확인하고, 세 식이 모두 1이므로 스케줄 가능하다고 결론 내립니다. 위 표에서 정리 16이 "불충분"으로 나와도, 정확한 검사인 정리 18은 통과하는 것으로 이를 확인할 수 있습니다.</p>` : '');
+  }
+  host.querySelectorAll('input').forEach(i => i.addEventListener('input', calc));
+  host.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { PRESETS[b.dataset.pre].forEach((r, i) => r.forEach((v, j) => { host.querySelector(`input[data-i="${i}"][data-j="${j}"]`).value = v; })); calc(); });
+  calc();
+}
+
+/* 페이지의 시뮬레이터 배치 */
+document.querySelectorAll('[data-sim]').forEach(el => makeSim(el, { key: el.dataset.sim, proto: el.dataset.proto, selectable: el.dataset.select === '1' }));
+initCalc();
+
+/* ===== 논문 이론 4지선다 퀴즈 ===== */
+const THEORY = [
+  { cat: '기본 개념', ref: '2절 정의', q: '논문에서 작업 J가 "블로킹되었다"고 말하는 경우는?',
+    o: ['J보다 우선순위가 높은 작업이 끝나기를 기다릴 때', 'J보다 우선순위가 낮은 작업의 임계 구역이 끝나기를 기다려야 할 때', '같은 우선순위 작업이 먼저 도착해 기다릴 때', 'J가 I/O를 기다리며 스스로 중단할 때'],
+    a: 1, e: '블로킹은 <b>낮은</b> 우선순위 작업 때문에 기다리는 것만 가리킵니다. 높은 작업이나 먼저 온 같은 우선순위 작업을 기다리는 것은 블로킹으로 세지 않습니다.' },
+  { cat: '기본 개념', ref: '2절 예제 1', q: '무제한 우선순위 역전이 "무제한"인 이유로 가장 정확한 것은?',
+    o: ['세마포어가 해제되지 않기 때문', '낮은 작업의 임계 구역이 무한히 길기 때문', '높은 작업이 기다리는 동안, 그 자원과 무관한 중간 우선순위 작업들이 자원 보유자를 계속 선점할 수 있기 때문', '스케줄러가 우선순위를 무시하기 때문'],
+    a: 2, e: '높은 작업은 낮은 작업의 임계 구역이 끝나기를 기다리는데, 그 낮은 작업을 중간 작업들이 몇 개든 선점할 수 있습니다. 그래서 지연 시간에 상한이 없습니다.' },
+  { cat: 'PIP 성질', ref: '보조정리 1', q: '기본 우선순위 상속 프로토콜에서 낮은 작업 J<sub>L</sub>이 높은 작업 J<sub>H</sub>를 블로킹할 수 있는 필요조건은?',
+    o: ['J<sub>H</sub>가 시작될 때 J<sub>L</sub>이 β*<sub>H,L</sub>에 속한 임계 구역을 실행 중이어야 한다', 'J<sub>L</sub>이 J<sub>H</sub>와 같은 세마포어를 언젠가 사용해야 한다', 'J<sub>L</sub>의 주기가 J<sub>H</sub>보다 짧아야 한다', 'J<sub>H</sub>가 시작된 뒤 J<sub>L</sub>이 새 임계 구역에 들어가야 한다'],
+    a: 0, e: 'J<sub>H</sub>가 시작될 때 J<sub>L</sub>이 그런 임계 구역 밖에 있으면 J<sub>H</sub>에게 선점되고, 이후로는 J<sub>H</sub>를 막을 수 없습니다. 같은 세마포어를 쓰지 않아도 push-through로 막을 수 있으므로 ②는 필요조건이 아닙니다.' },
+  { cat: 'PIP 성질', ref: '보조정리 2 · 정리 3', q: 'PIP에서 작업 J<sub>0</sub>보다 낮은 작업이 n개 있을 때, J<sub>0</sub>의 블로킹 상한은?',
+    o: ['임계 구역 1개', '낮은 작업마다 β*<sub>0,i</sub>의 임계 구역 1개씩, 즉 최대 n개', 'n × (세마포어 수)개', '상한 없음'],
+    a: 1, e: '낮은 작업 하나는 자기 블로킹 임계 구역에서 빠져나온 뒤로 다시 J<sub>0</sub>를 막을 수 없습니다(보조정리 2). 그래서 작업마다 최대 한 번씩입니다.' },
+  { cat: 'PIP 성질', ref: '정리 3 · 정리 6', q: 'PIP에서 J를 막을 수 있는 낮은 작업이 3개, 세마포어가 5개라면 J는 최대 몇 번 블로킹될 수 있나?',
+    o: ['1번', '3번', '5번', '15번'],
+    a: 1, e: '작업 기준 상한 n(정리 3)과 세마포어 기준 상한 m(정리 6)이 동시에 성립하므로 min(3, 5) = 3번입니다. 심화 ⑤ 시뮬레이터에서 세 번 블로킹되는 모습을 볼 수 있습니다.' },
+  { cat: 'PIP 성질', ref: '보조정리 4', q: '세마포어 S가 작업 J에게 push-through 블로킹을 일으킬 수 있으려면 S는 어떤 작업들에게 접근되어야 하나?',
+    o: ['J 자신만', 'J보다 높은 작업들만', 'J보다 낮은 작업, 그리고 J 이상의 우선순위를 가졌거나 상속할 수 있는 작업 모두', '모든 작업'],
+    a: 2, e: 'S를 쥔 낮은 작업이 J 이상의 우선순위를 상속해야 J를 밀어낼 수 있습니다. 그러려면 S를 J 이상의 우선순위를 가지거나 상속할 수 있는 작업도 써야 합니다.' },
+  { cat: 'PIP 성질', ref: '3절 B', q: '기본 우선순위 상속 프로토콜의 두 가지 문제로 논문이 지적한 것은?',
+    o: ['구현 불가능성과 높은 오버헤드', '교착을 스스로 막지 못함, 그리고 연쇄 블로킹으로 블로킹이 길어질 수 있음', '우선순위 역전을 전혀 줄이지 못함', '주기 태스크에만 적용 가능'],
+    a: 1, e: 'PIP는 우선순위 역전에 상한을 주지만 교착은 막지 못합니다(잠금 순서 규칙 같은 별도 수단이 필요). 또 여러 낮은 작업이 각각 다른 열쇠를 쥐고 있으면 연쇄 블로킹이 생깁니다.' },
+  { cat: 'PCP 규칙', ref: '4절 B 정의', q: 'PCP에서 작업 J가 세마포어를 잠글 수 있는 조건은? (S* = J 이외의 작업이 잠근 세마포어 중 상한이 가장 높은 것)',
+    o: ['요청한 세마포어가 비어 있으면 항상', 'J의 우선순위 ≥ ceil(S*)', 'J의 우선순위 > ceil(S*)이거나, 다른 작업이 잠근 세마포어가 없을 때', 'J의 우선순위 > 잠긴 모든 세마포어(자기 것 포함)의 상한'],
+    a: 2, e: '<b>엄격히 높아야</b> 하고, 비교 대상은 <b>다른 작업이</b> 잠근 세마포어뿐입니다. 같으면 블로킹되며, 자기가 든 세마포어는 자신을 막지 않습니다.' },
+  { cat: 'PCP 규칙', ref: '4절 B', q: 'PCP에서 J의 잠금 요청이 거절될 때, J를 블로킹하는 작업은 누구로 보나?',
+    o: ['J가 요청한 세마포어의 상한과 같은 우선순위의 작업', 'S*의 락을 쥐고 있는 작업', '현재 실행 중인 작업', '가장 최근에 세마포어를 잠근 작업'],
+    a: 1, e: 'J는 S*에서 블로킹되며, S*를 쥔 작업에게 블로킹된 것으로 봅니다. 그 작업이 J의 우선순위를 상속합니다. 논문 예제 2·4 시뮬레이터의 상태 패널에서 확인해 보세요.' },
+  { cat: 'PCP 규칙', ref: '4절 B', q: 'PCP에서 "상한 블로킹"이 일어나는 상황은?',
+    o: ['요청한 세마포어를 다른 작업이 쥐고 있을 때', '요청한 세마포어는 비어 있지만, 다른 작업이 쥔 세마포어의 상한이 요청 작업의 우선순위 이상일 때', '중간 작업이 상속받은 낮은 작업에게 밀릴 때', '작업이 자기 자신이 쥔 세마포어를 다시 요청할 때'],
+    a: 1, e: '①은 직접 블로킹, ③은 push-through 블로킹입니다. 상한 블로킹은 교착과 연쇄 블로킹을 막기 위해 PCP가 새로 도입한 "미리 양보"입니다.' },
+  { cat: 'PCP 성질', ref: '보조정리 7', q: '작업 J가 시작될 때 J의 우선순위가 "낮은 작업들이 잠근 모든 세마포어의 최고 상한"보다 높다면?',
+    o: ['J는 낮은 작업에게 블로킹되지 않는다', 'J는 정확히 한 번 블로킹된다', 'J는 직접 블로킹만 겪을 수 있다', 'J는 상한 블로킹만 겪을 수 있다'],
+    a: 0, e: '그 경우 J는 언제든 낮은 작업을 선점할 수 있고, J보다 높은 작업도 이미 잠긴 그 세마포어들을 요청하지 않습니다. 따라서 블로킹이 생기지 않습니다.' },
+  { cat: 'PCP 성질', ref: '보조정리 8', q: 'J<sub>i</sub>가 J<sub>j</sub>의 임계 구역을 선점하고 자신의 임계 구역에 들어갔다. PCP에서 J<sub>i</sub>가 끝나기 전까지 J<sub>j</sub>에 대해 성립하는 것은?',
+    o: ['J<sub>j</sub>는 J<sub>i</sub> 이상의 우선순위를 상속할 수 없다', 'J<sub>j</sub>는 반드시 J<sub>i</sub>의 우선순위를 상속한다', 'J<sub>j</sub>는 즉시 종료된다', 'J<sub>j</sub>는 자기가 쥔 세마포어를 강제로 반납한다'],
+    a: 0, e: 'J<sub>i</sub>가 임계 구역에 들어갔다는 것은 J<sub>i</sub>의 우선순위가 J<sub>j</sub>가 쥔 세마포어들의 상한보다 높다는 뜻입니다. 그러면 J<sub>i</sub> 이상인 작업은 J<sub>j</sub>에게 막힐 수 없으므로(보조정리 7), J<sub>j</sub>가 그만큼 높은 우선순위를 물려받을 수도 없습니다.' },
+  { cat: 'PCP 성질', ref: '보조정리 9 · 정리 10', q: '정리 10(PCP는 교착을 막는다)의 증명에서 보조정리 9(추이적 블로킹 없음)로 먼저 얻는 사실은?',
+    o: ['교착 사이클은 세 작업 이상으로만 이루어진다', '교착 사이클에 참여할 수 있는 작업은 두 개뿐이다', '교착은 세마포어가 하나일 때만 생긴다', '교착이 생기면 상한이 자동으로 바뀐다'],
+    a: 1, e: '추이적 블로킹이 없으므로 대기 사이클의 길이는 2여야 합니다. 그런데 두 작업이 서로 기다리면 상속의 추이성 때문에 보조정리 8과 모순이 생깁니다. 따라서 교착은 불가능합니다.' },
+  { cat: 'PCP 성질', ref: '정리 10 비고', q: '런타임이 PCP를 지원할 때 프로그래머에게 주어지는 실용적 결과는?',
+    o: ['세마포어를 하나만 써야 한다', '모든 작업이 같은 순서로 세마포어를 잠가야 한다', '각 작업이 자기 자신과 교착하지만 않으면, 올바르게 중첩된 세마포어 접근을 어떤 순서로 작성해도 시스템 교착이 생기지 않는다', '중첩 잠금을 금지해야 한다'],
+    a: 2, e: '정리 10 덕분에 잠금 순서를 전역적으로 맞출 필요가 없습니다. 논문 예제 2와 기초 ④는 반대 순서로 잠가도 PCP에서 교착이 생기지 않는 예입니다.' },
+  { cat: 'PCP 성질', ref: '정리 12', q: 'PCP에서 작업 J<sub>i</sub>의 블로킹 상한은?',
+    o: ['β*<sub>i</sub>의 원소 하나의 시간', 'β*<sub>i</sub> 모든 원소 시간의 합', 'min(n, m)개 임계 구역', '가장 긴 낮은 작업의 전체 실행 시간'],
+    a: 0, e: 'J<sub>i</sub>가 두 낮은 작업에게 막힌다고 가정하면, 두 번째 작업이 임계 구역에 들어갈 수 있었던 조건과 모순이 생깁니다. 그래서 최대 한 번, 임계 구역 하나만큼입니다.' },
+  { cat: 'PCP 성질', ref: '따름정리 13', q: '실행 중 I/O 등으로 스스로 n번 중단(suspend)하는 일반화된 작업은 PCP에서 최대 몇 개의 β*<sub>i</sub> 원소에 의해 블로킹될 수 있나?',
+    o: ['1개', 'n개', 'n + 1개', '2n개'],
+    a: 2, e: '중단했다가 재개할 때마다 새로 시작하는 것과 같아 한 번씩 더 막힐 수 있습니다. 처음 시작할 때를 포함해 n + 1개입니다(서로 같은 원소일 수도 있음).' },
+  { cat: '스케줄 가능성', ref: '정리 14', q: 'Liu–Layland 상한 n(2<sup>1/n</sup> − 1)에서 n = 2일 때의 값은?',
+    o: ['약 0.693', '약 0.780', '약 0.828', '1.000'],
+    a: 2, e: '2(√2 − 1) ≈ 0.828입니다. n = 3이면 약 0.780이고, n → ∞이면 ln 2 ≈ 0.693으로 수렴합니다.' },
+  { cat: '스케줄 가능성', ref: '정리 16', q: '정리 16의 부등식 C<sub>1</sub>/T<sub>1</sub> + … + C<sub>i</sub>/T<sub>i</sub> + B<sub>i</sub>/T<sub>i</sub> ≤ i(2<sup>1/i</sup> − 1)에서 B<sub>i</sub>/T<sub>i</sub> 항이 뜻하는 것은?',
+    o: ['높은 작업들이 τ<sub>i</sub>를 선점하는 효과', 'τ<sub>i</sub> 자신의 실행 시간', '낮은 작업들 때문에 τ<sub>i</sub>가 겪는 최악 블로킹', '문맥 전환 오버헤드'],
+    a: 2, e: '앞의 i개 항은 높은 작업들의 선점과 τ<sub>i</sub> 자신의 실행이고, 마지막 항은 낮은 작업들로 인한 최악 블로킹 B<sub>i</sub>입니다. 증명은 C<sub>i</sub>를 C<sub>i</sub> + B<sub>i</sub>로 바꾼 정리 14를 적용합니다.' },
+  { cat: '스케줄 가능성', ref: '5절', q: 'n개 주기 태스크에서 가장 낮은 우선순위 태스크의 B<sub>n</sub>은?',
+    o: ['0 — 더 낮은 작업이 없으므로', '가장 긴 임계 구역의 길이', '모든 임계 구역 길이의 합', 'T<sub>n</sub>'],
+    a: 0, e: '블로킹은 더 낮은 작업 때문에만 생기므로, 가장 낮은 태스크는 블로킹되지 않습니다.' },
+  { cat: '스케줄 가능성', ref: '따름정리 17', q: '정리 16을 하나의 부등식으로 묶은 따름정리 17의 형태는?',
+    o: ['Σ C<sub>i</sub>/T<sub>i</sub> + Σ B<sub>i</sub>/T<sub>i</sub> ≤ n(2<sup>1/n</sup> − 1)', 'Σ C<sub>i</sub>/T<sub>i</sub> + max(B<sub>1</sub>/T<sub>1</sub>, …, B<sub>n−1</sub>/T<sub>n−1</sub>) ≤ n(2<sup>1/n</sup> − 1)', 'Σ C<sub>i</sub>/T<sub>i</sub> + min(B<sub>i</sub>/T<sub>i</sub>) ≤ 1', 'max((C<sub>i</sub> + B<sub>i</sub>)/T<sub>i</sub>) ≤ ln 2'],
+    a: 1, e: 'n(2<sup>1/n</sup> − 1) ≤ i(2<sup>1/i</sup> − 1)이고 max 항이 각 B<sub>i</sub>/T<sub>i</sub> 이상이므로, 이 식이 성립하면 정리 16의 모든 부등식이 성립합니다.' },
+  { cat: '스케줄 가능성', ref: '정리 15 · 정리 18', q: '정리 15(독립 태스크의 정확한 특성화)는 필요충분 조건이지만, 블로킹을 넣은 정리 18은 충분 조건일 뿐이다. 그 이유는?',
+    o: ['B<sub>i</sub>가 실제 블로킹이 아니라 최악의 경우 값이기 때문', '정리 18은 스케줄링 시점을 일부만 검사하기 때문', 'rate monotonic이 최적이 아니기 때문', '블로킹이 있으면 위상(phasing)을 정할 수 없기 때문'],
+    a: 0, e: '실제 블로킹은 B<sub>i</sub>보다 작을 수 있으므로, 검사에 실패해도 실제로는 스케줄 가능할 수 있습니다.' },
+  { cat: '스케줄 가능성', ref: '5절 예제', q: '논문 예제 τ<sub>1</sub>=(C 40, T 100, B 20), τ<sub>2</sub>=(C 40, T 150, B 30)에서 τ<sub>2</sub>의 정리 18 검사 결과는?',
+    o: ['p=100에서 통과', 'p=150에서 통과 (2·40 + 40 + 30 = 150)', '두 시점 모두 실패', '정리 16만으로도 통과'],
+    a: 1, e: 'p=100: 40 + 40 + 30 = 110 &gt; 100 (실패). p=150: τ<sub>1</sub>이 두 번 실행되어 80 + 40 + 30 = 150 ≤ 150 (통과). 정리 16으로는 0.867 &gt; 0.828이라 보장하지 못합니다. 8절 계산기에서 확인해 보세요.' },
+  { cat: '스케줄 가능성', ref: '5절 예제', q: '같은 예제에서 τ<sub>3</sub>=(C 100, T 350, B 0)가 통과하는 시점과 계산은?',
+    o: ['p=100: 40 + 40 + 100 ≤ 100', 'p=200: 2·40 + 2·40 + 100 ≤ 200', 'p=300: 3·40 + 2·40 + 100 = 300 ≤ 300', 'p=350: 4·40 + 3·40 + 100 ≤ 350'],
+    a: 2, e: 'p=300에서 τ<sub>1</sub> 3번, τ<sub>2</sub> 2번, τ<sub>3</sub> 1번으로 정확히 300입니다. 나머지 시점은 모두 실패합니다(예: p=350은 160 + 120 + 100 = 380). 하나만 통과해도 충분합니다.' },
+  { cat: '구현 · 확장', ref: '6절 A', q: '논문이 제시한 PCP 구현의 특징은?',
+    o: ['세마포어마다 우선순위 큐를 유지한다', '세마포어 큐 없이, 우선순위 순 작업 큐(Job_Q) 하나와 상한 순으로 정렬된 잠긴 세마포어 목록(S_List)을 유지한다', '모든 잠금을 커널 밖에서 처리한다', '작업마다 별도 스택을 강제한다'],
+    a: 1, e: 'PCP에서는 상속 포함 최고 우선순위 작업이 항상 실행 자격이 있으므로 우선순위 큐 하나로 충분합니다. Lock_Semaphore와 Release_Semaphore가 Job_Q와 S_List를 관리합니다.' },
+  { cat: '구현 · 확장', ref: '6절 B', q: '논문이 향후 연구로 제안한 "우선순위 한계 프로토콜(priority limit protocol)"에 대한 설명으로 옳은 것은?',
+    o: ['PCP보다 최악의 블로킹을 크게 줄인다', '예제 4의 t5에서 J0가 겪은 상한 블로킹을 없애지만, 최악의 경우 동작(스케줄 가능성)은 개선하지 못한다', '교착을 허용하는 대신 빠르다', '세마포어 상한 정보가 필요 없다'],
+    a: 1, e: '우선순위 바닥(priority floor) 조건을 추가해 일부 불필요한 상한 블로킹을 없애지만, 최악의 경우 상한은 PCP와 같습니다. 이를 더 개선한 것이 작업 충돌 프로토콜(job conflict protocol)입니다.' },
+  { cat: 'Ada 논문', ref: 'Goodenough · Sha 1988 부록', q: 'Ada 논문의 작업 5개 예제에서 서버 S1의 상한이 4인 이유는? (작업 1·4는 S1을, 작업 2는 S2를 부르고 S2가 그 안에서 S1을 부름)',
+    o: ['S1의 지정 우선순위가 4이기 때문', 'S1을 직접 또는 간접적으로 부르는 클라이언트(작업 1, 2, 4) 중 최고 우선순위가 4이기 때문', 'S1이 블로킹할 수 있는 작업 중 최고 우선순위가 4이기 때문', 'S1의 엔트리 호출 길이가 4이기 때문'],
+    a: 1, e: '상한은 서버를 직접(작업 1, 4) 또는 다른 서버를 거쳐 간접적으로(작업 2 → S2 → S1) 부르는 클라이언트의 최고 우선순위입니다. 서버가 블로킹할 수 있는 작업의 우선순위와는 무관하므로, 실행 중에는 상한보다 높은 우선순위로 올라갈 수도 있습니다.' },
+  { cat: 'Ada 논문', ref: 'Goodenough · Sha 1988 부록', q: '같은 예제에서 엔트리 호출을 전혀 하지 않는 작업 3의 최악 블로킹 시간이 0이 아니라 4인 이유는?',
+    o: ['작업 3이 서버보다 우선순위가 낮기 때문', '더 낮은 작업이 상한이 3 이상인 서버를 부를 수 있고, 그 서버가 더 높은 작업을 막으면 상속된 우선순위로 작업 3을 밀어낼 수 있기 때문(push-through)', '작업 3의 주기가 가장 길기 때문', '계산 실수이며 실제로는 0이다'],
+    a: 1, e: '블로킹 시간은 자기 호출이 아니라 <b>더 낮은 작업들의 호출</b>로 결정됩니다. S1·S2의 상한(4, 5)이 3보다 높고, 더 낮은 작업 1·2가 각각을 최대 4단위 동안 부를 수 있으므로 B<sub>3</sub> = 4입니다.' },
+  { cat: 'Ada 논문', ref: 'Goodenough · Sha 1988', q: 'Ada 버전의 우선순위 상한 프로토콜에서 서버 태스크의 엔트리 큐에 대해 보장되는 성질은?',
+    o: ['우선순위 순으로 정렬된 큐가 반드시 필요하다', '어떤 엔트리 큐에도 대기 태스크는 최대 하나이므로 우선순위 큐가 필요 없다', '엔트리 큐는 FIFO로만 처리된다', '서버 태스크는 큐를 갖지 않는다'],
+    a: 1, e: '호출이 블로킹되면 호출 자체가 이루어지지 않으므로, 서버마다 대기 중인 호출은 최대 하나입니다. 그래서 선택적 대기에서 우선순위 선택 규칙이 따로 필요 없습니다.' },
+];
+
+function initTheory() {
+  const host = document.getElementById('theory');
+  if (!host) return;
+  // 기본 보기 순서: 정답 위치가 ①~④에 고르게 돌아가도록 배치
+  THEORY.forEach((q, i) => {
+    const target = (i * 3 + 1) % 4, rest = [0, 1, 2, 3].filter(k => k !== q.a);
+    rest.splice(target, 0, q.a);
+    q.perm = rest;
+  });
+  let st = {};
+  function render() {
+    const answered = Object.keys(st).length, ok = Object.values(st).filter(v => v.ok).length;
+    const cats = [...new Set(THEORY.map(q => q.cat))];
+    host.innerHTML = `<div class="tq-bar"><b>점수 ${ok} / ${answered}</b> <span class="pill">전체 ${THEORY.length}문항</span>
+      <button class="btn tq-reset">처음부터</button> <button class="btn tq-wrong">틀린 문제만 다시</button> <button class="btn tq-shuf">보기 순서 섞기</button></div>
+      <div class="tq-prog" role="progressbar" aria-valuenow="${answered}" aria-valuemax="${THEORY.length}"><i style="width:${(answered / THEORY.length * 100).toFixed(1)}%"></i></div>` +
+      cats.map(c => `<h3>${c}</h3>` + THEORY.map((q, i) => [q, i]).filter(([q]) => q.cat === c).map(([q, i]) => {
+        const s = st[i], perm = q.perm || [0, 1, 2, 3];
+        return `<div class="qcard tq" data-i="${i}"><div class="qhead">Q${i + 1} · ${q.ref}</div><div class="qq">${q.q}</div>
+          <div class="qopts col">${perm.map((k, j) => `<button class="qopt ${s ? (k === q.a ? 'right' : k === s.pick ? 'wrong' : '') : ''}" data-k="${k}" ${s ? 'disabled' : ''}>${'①②③④'[j]} ${q.o[k]}</button>`).join('')}</div>
+          ${s ? `<div class="qfb ${s.ok ? 'ok' : 'no'}">${s.ok ? '정답! ✅' : '오답 ❌'}</div><div class="qexp">${q.e}</div>` : ''}</div>`;
+      }).join('')).join('') +
+      (answered === THEORY.length ? `<div class="card" style="text-align:center;font-weight:700">모든 문항 완료 — ${ok} / ${THEORY.length} (${Math.round(ok / THEORY.length * 100)}%) ${ok === THEORY.length ? '🏆 만점!' : ''}</div>` : '');
+    host.querySelectorAll('.tq .qopt').forEach(b => b.onclick = () => {
+      const card0 = b.closest('.tq'), i = +card0.dataset.i, k = +b.dataset.k;
+      const y = card0.getBoundingClientRect().top;
+      st[i] = { pick: k, ok: k === THEORY[i].a };
+      render();
+      const card = host.querySelector(`.tq[data-i="${i}"]`);
+      window.scrollBy(0, card.getBoundingClientRect().top - y);
+    });
+    host.querySelector('.tq-reset').onclick = () => { st = {}; render(); };
+    host.querySelector('.tq-wrong').onclick = () => { for (const i in st) if (!st[i].ok) delete st[i]; render(); };
+    host.querySelector('.tq-shuf').onclick = () => {
+      THEORY.forEach(q => { const p = [0, 1, 2, 3]; for (let j = 3; j > 0; j--) { const r = Math.floor(Math.random() * (j + 1)); [p[j], p[r]] = [p[r], p[j]]; } q.perm = p; });
+      st = {}; render();
+    };
+  }
+  render();
+}
+initTheory();
+
+</script>
+</body>
+</html>
